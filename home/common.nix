@@ -61,9 +61,12 @@ in {
         delta
         gh
         git
+        go
+        gotools
         jq
         lazygit
         neovim
+        tree-sitter
         unzip
         uv
         zig
@@ -71,6 +74,7 @@ in {
         # Language servers. Rust stays with rustup; ZLS follows the project Zig toolchain.
         gopls
         lua-language-server
+        marksman
         typescript-language-server
         vscode-langservers-extracted
 
@@ -94,7 +98,8 @@ in {
         # Terminal
         ghostty
       ]
-      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [socat];
+      # Parser builds need a C compiler. macOS uses the Xcode command line tools.
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [socat stdenv.cc];
   };
 
   # Platform integration
