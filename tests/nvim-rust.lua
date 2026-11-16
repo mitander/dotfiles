@@ -10,6 +10,8 @@ local client
 local function check()
     local analyzer = vim.fn.exepath("rust-analyzer")
     assert(analyzer ~= "", "install rust-analyzer in the selected rustup toolchain first")
+    local version = vim.system({ analyzer, "--version" }, { text = true }):wait(5000)
+    assert(version.code == 0, "selected rust-analyzer cannot run: " .. (version.stderr or ""))
     vim.fn.mkdir(temporary .. "/data/nvim", "p")
     vim.fn.mkdir(temporary .. "/project/src", "p")
     vim.fn.mkdir(temporary .. "/project/.git", "p")

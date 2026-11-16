@@ -202,7 +202,7 @@ local function check()
 
     if plugin then
         dofile(plugin .. "/plugin/livepreview.lua")
-        dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/markdown.lua")[2].config()
+        dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/markdown.lua")[1].config()
         config = require("livepreview.config").config
         local open_browser = utils.open_browser
         local url
