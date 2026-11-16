@@ -59,6 +59,13 @@ vim.api.nvim_create_autocmd('VimEnter', {
         vim.api.nvim_exec_autocmds('UIEnter', {})
         vim.defer_fn(function()
             local ok, result = xpcall(function()
+                if vim.env.TEST_EXPECT_LSP == '1' then
+                    assert(vim.wait(5000, function() return #starts > 0 end), 'first supported file did not activate LSP')
+                    assert(vim.wait(5000, function()
+                        local trigger = package.loaded['blink.cmp.completion.trigger']
+                        return trigger and trigger.cmdline_events ~= nil
+                    end), 'completion event handlers did not initialize')
+                end
                 assert(vim.env.PATH == vim.env.TEST_EXPECTED_PATH, 'editor startup must not override tool PATH')
                 assert(not require('lazy.core.config').plugins['mason.nvim'], 'Mason must not be registered')
                 local _, icon_color = require('nvim-web-devicons').get_icon_color('sample.go', 'go')
@@ -106,7 +113,12 @@ vim.api.nvim_create_autocmd('VimEnter', {
             if ok and vim.fn.expand('%:t') == 'small.lua' then
                 vim.v.errmsg = ''
                 vim.api.nvim_input(':mes')
-                vim.defer_fn(function()
+                local deadline = vim.uv.hrtime() + 5e9
+                local function check_cmdline()
+                    if #require('blink.cmp').get_items() == 0 and vim.uv.hrtime() < deadline then
+                        vim.defer_fn(check_cmdline, 10)
+                        return
+                    end
                     local completed, response = xpcall(function()
                         assert(vim.fn.getcmdline() == 'mes', 'command-line input was not processed')
                         assert(vim.v.errmsg == '', vim.v.errmsg)
@@ -116,7 +128,8 @@ vim.api.nvim_create_autocmd('VimEnter', {
                         return result
                     end, debug.traceback)
                     finish(completed, response)
-                end, 200)
+                end
+                vim.defer_fn(check_cmdline, 10)
             else
                 finish(ok, result)
             end
@@ -156,6 +169,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
         local file = temporary .. "/files/" .. case.name
         vim.fn.writefile(vim.split(case.text, "\n"), file)
         env.TEST_RESULT = temporary .. "/" .. case.name .. ".json"
+        env.TEST_EXPECT_LSP = case.lsp and "1" or "0"
         local process = vim.system({
             vim.v.progpath,
             "--headless",
@@ -166,7 +180,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
             "lua dofile(" .. vim.inspect(driver) .. ")",
             file,
         }, { env = env, clear_env = true, cwd = temporary .. "/files", text = true }):wait(
-            10000
+            20000
         )
         assert(process.code == 0, case.name .. ": " .. vim.inspect(process))
         local result = vim.json.decode(table.concat(vim.fn.readfile(env.TEST_RESULT), "\n"))
