@@ -91,11 +91,16 @@ vim.cmd.cabbr({
 })
 
 -- Accept common write/quit capitalization mistakes.
-vim.cmd.abbr({ args = { "W", "w" } })
-vim.cmd.abbr({ args = { "Q", "q" } })
-vim.cmd.abbr({ args = { "Wq", "wq" } })
-vim.cmd.abbr({ args = { "wQ", "wq" } })
-vim.cmd.abbr({ args = { "WQ", "wq" } })
+for typed, command in pairs({ W = "w", Q = "q", Wq = "wq", wQ = "wq", WQ = "wq" }) do
+    vim.cmd.cnoreabbrev(
+        ("<expr> %s getcmdtype() == ':' && getcmdline() ==# '%s' ? '%s' : '%s'"):format(
+            typed,
+            typed,
+            command,
+            typed
+        )
+    )
+end
 
 -- Use familiar shell navigation while editing commands.
 vim.keymap.set("c", "<c-a>", "<home>")
@@ -302,17 +307,6 @@ vim.api.nvim_create_autocmd({ "TermOpen" }, {
     callback = function()
         vim.opt_local.relativenumber = false
         vim.opt_local.number = false
-    end,
-})
-
--- Close quickfix after selecting a result.
-vim.api.nvim_create_autocmd("FileType", {
-    group = group,
-    pattern = "qf",
-    callback = function()
-        vim.keymap.set("n", "q", ":close<cr>", { buffer = true, silent = true })
-        vim.keymap.set("n", "<esc>", ":close<cr>", { buffer = true, silent = true })
-        vim.keymap.set("n", "<enter>", "<enter>:cclose<cr>", { buffer = true, silent = true })
     end,
 })
 

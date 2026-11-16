@@ -14,7 +14,9 @@ return {
             wrap = false,
         },
         func_map = {
-            openc = "<enter>",
+            -- <Enter> and <CR> are the same key. Give it one action, not two aliases.
+            open = "",
+            openc = "<CR>",
         },
     },
 }
