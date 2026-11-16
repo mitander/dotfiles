@@ -267,7 +267,13 @@ local function show_welcome()
 end
 
 local function apply_welcome_highlight()
-    vim.api.nvim_set_hl(0, "WelcomeMessage", { fg = "#a3be8c", italic = true })
+    local flume = package.loaded.flume
+    local colors = type(flume) == "table" and flume.is_active() and flume.colors or nil
+    vim.api.nvim_set_hl(0, "WelcomeMessage", {
+        fg = colors and colors.accent or "fg",
+        bg = "bg",
+        italic = true,
+    })
 end
 
 apply_welcome_highlight()

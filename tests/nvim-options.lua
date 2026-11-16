@@ -28,6 +28,46 @@ local function check()
     dofile(config .. "/init.lua")
     vim.cmd("filetype plugin indent on")
 
+    -- Non-Flume themes fall back to their normal text/background pair.
+    for _, colors in ipairs({
+        { fg = "#303030", bg = "#f0f0f0" },
+        { fg = "#e0e0e0", bg = "#202020" },
+    }) do
+        vim.api.nvim_set_hl(0, "Normal", colors)
+        vim.api.nvim_exec_autocmds("ColorScheme", {})
+        local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+        local welcome = vim.api.nvim_get_hl(0, { name = "WelcomeMessage", link = false })
+        assert(welcome.fg == normal.fg and welcome.bg == normal.bg, "welcome lost theme contrast")
+        assert(welcome.italic, "welcome lost italic styling")
+    end
+
+    -- Every Flume palette supplies the welcome accent, including after a theme switch.
+    vim.opt.rtp:prepend(root .. "/themes/flume")
+    local flume = require("flume")
+    flume.setup({ watch_sync = false })
+    local function luminance(color)
+        local channels = {}
+        for channel in color:gmatch("%x%x") do
+            local value = tonumber(channel, 16) / 255
+            channels[#channels + 1] = value <= 0.04045 and value / 12.92
+                or ((value + 0.055) / 1.055) ^ 2.4
+        end
+        return channels[1] * 0.2126 + channels[2] * 0.7152 + channels[3] * 0.0722
+    end
+    for _, schema in ipairs(require("flume.palette").schema_order) do
+        flume.apply(schema)
+        local colors = flume.colors
+        local welcome = vim.api.nvim_get_hl(0, { name = "WelcomeMessage", link = false })
+        assert(welcome.fg == tonumber(colors.accent:sub(2), 16), schema .. ": welcome lost accent")
+        assert(welcome.bg == tonumber(colors.bg:sub(2), 16), schema .. ": welcome lost background")
+        assert(welcome.italic, schema .. ": welcome lost italic styling")
+        local foreground, background = luminance(colors.accent), luminance(colors.bg)
+        local ratio = (math.max(foreground, background) + 0.05)
+            / (math.min(foreground, background) + 0.05)
+        assert(ratio >= 4.5, schema .. ": welcome contrast below 4.5:1")
+        print(string.format("%s welcome contrast: %.2f:1", schema, ratio))
+    end
+
     -- Typos in command names are corrected, never inserted text or command arguments.
     type_keys("iW Q Wq wQ WQ <Esc>")
     assert(
