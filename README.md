@@ -5,7 +5,7 @@ Managed with Nix. Also depends on my private myran and bronson projects.
 
 ## Install
 
-With Nix and Git installed:
+With Nix and Git installed (plus Xcode command line tools on macOS):
 
 ```sh
 mkdir -p ~/c/p
@@ -30,8 +30,11 @@ On Linux, the first `dotfiles apply` prints a `non-nixos-gpu-setup` command. Run
 `sudo`. It links Nix's Mesa drivers into `/run/opengl-driver` on every boot. Home Manager prints it
 again when the drivers change. Log out and back in once so the desktop finds Ghostty's launcher.
 
-Keep the checkouts at these paths. In Neovim, run `:FlumeSync` and `:FlumeInstallExtras` to set up
-shared theme integrations.
+Keep the checkouts at these paths. On the first Neovim launch, let Lazy install the locked plugins,
+then run `:TSInstallConfigured`, `:FlumeSync` and `:FlumeInstallExtras`. Parser installation is
+explicit, not part of ordinary startup. Nix supplies the Tree-sitter CLI, a Linux C compiler,
+Marksman, Go and `goimports`. Rust stays with rustup, and project-specific Gleam, Zig/ZLS and
+JavaScript lint tools stay with their projects.
 
 ## Commands
 
@@ -59,6 +62,55 @@ requiring a Flume checkout. `FLUME_RUNTIME=~/c/p/flume.nvim ./scripts/check yazi
 real file picker's selection slots against all four terminal palettes. Yazi uses reversed terminal
 magenta and the canvas rather than ANSI black as filled-label text. Its named-slot configuration
 follows the terminal palette, not a separate RGB theme.
+
+## Checks
+
+`dotfiles check` runs offline fixture tests without installed plugins or live sessions. The Nix CI
+runs that gate and builds the Home Manager environment on macOS ARM64 and Linux ARM64/x86-64. It
+does not activate either environment.
+
+After installing plugins and parsers, check their real integration separately:
+
+```sh
+./scripts/check nvim-startup  # activation, completion, textobjects, quickfix and review panels
+./scripts/check files         # Oil/tree navigation and quit safeguards
+./scripts/check fzf
+./scripts/check preview
+./scripts/check formatters
+./scripts/check luals
+./scripts/check rust          # requires rustup's tools
+./scripts/check yazi
+./scripts/check myran         # requires installed Myran and tmux plugins
+./scripts/check myran-editor  # macOS only, disposable app and HOME
+```
+
+These checks use disposable files and private tmux servers. The startup check records timings but
+stubs language-server starts, so it does not measure server latency. Keep the native Linux and macOS
+runs distinct from cross-system Nix evaluation. `dotfiles-format check` checks this checkout's style
+from any working directory, including when invoked through its Home Manager link.
+
+## Neovim ownership
+
+Nix owns the editor and shared executables. `lazy-lock.json` owns plugin revisions. Lazy handles
+command/filetype loading, so switching to the native package manager would also require replacing
+those loading rules. `init.lua` owns common options and mappings. Filetype-only overrides belong in
+`after/ftplugin/`, after Neovim's defaults, with `undo_ftplugin` cleanup. Shared language
+indentation stays in one FileType rule rather than five identical files.
+
+| Workflow                                     | Owner                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------- |
+| Edit directories with `-`                    | Oil                                                                  |
+| Project tree with `<C-n>`                    | nvim-tree, loaded on demand                                          |
+| Search and selection                         | fzf-lua. Snacks supplies image previews, not another picker          |
+| Inline Git feedback                          | Gitsigns                                                             |
+| Editable diff/merge review with `<leader>gd` | DiffBandit, including review close and commit panels                 |
+| Repository operations with `<leader>gg`      | LazyGit, routed through Myran inside tmux                            |
+| Quickfix preview and Enter-to-open-and-close | bqf. The qf ftplugin owns only close keys                            |
+| Undo history with `<leader>u`                | Undotree, retained for its diff panel beyond the native textual tree |
+
+The configuration uses native LSP configuration, diagnostics, inlay hints and Treesitter APIs. Blink
+retains the shared completion interface for LSP, snippets, paths, buffer words and commands. Native
+additions are useful when they replace a responsibility without losing these workflows.
 
 ## Refresh after editing
 
