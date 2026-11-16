@@ -1,6 +1,16 @@
 #!/usr/bin/env sh
 set -eu
-cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+# Home Manager exposes this command through a chain of absolute and relative links.
+script=$0
+while [ -L "$script" ]; do
+  directory=$(CDPATH='' cd -- "$(dirname -- "$script")" && pwd)
+  script=$(readlink "$script")
+  case "$script" in
+  /*) ;;
+  *) script=$directory/$script ;;
+  esac
+done
+cd "$(CDPATH='' cd -- "$(dirname -- "$script")/.." && pwd)"
 
 case "${1:-write}" in
 write)
