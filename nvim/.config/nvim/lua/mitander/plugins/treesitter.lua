@@ -22,38 +22,30 @@ local languages = {
     "comment",
 }
 
-local textobjects = {
-    select = {
-        enable = true,
-        lookahead = true,
-        keymaps = {
-            ["af"] = "@function.outer",
-            ["if"] = "@function.inner",
-            ["ac"] = "@class.outer",
-            ["ic"] = "@class.inner",
-            ["aa"] = "@parameter.outer",
-            ["ia"] = "@parameter.inner",
-        },
+local selections = {
+    ["af"] = "@function.outer",
+    ["if"] = "@function.inner",
+    ["ac"] = "@class.outer",
+    ["ic"] = "@class.inner",
+    ["aa"] = "@parameter.outer",
+    ["ia"] = "@parameter.inner",
+}
+local movements = {
+    goto_next_start = {
+        ["]f"] = "@function.outer",
+        ["]c"] = "@class.outer",
     },
-    move = {
-        enable = true,
-        set_jumps = true,
-        goto_next_start = {
-            ["]f"] = "@function.outer",
-            ["]c"] = "@class.outer",
-        },
-        goto_next_end = {
-            ["]F"] = "@function.outer",
-            ["]C"] = "@class.outer",
-        },
-        goto_previous_start = {
-            ["[f"] = "@function.outer",
-            ["[c"] = "@class.outer",
-        },
-        goto_previous_end = {
-            ["[F"] = "@function.outer",
-            ["[C"] = "@class.outer",
-        },
+    goto_next_end = {
+        ["]F"] = "@function.outer",
+        ["]C"] = "@class.outer",
+    },
+    goto_previous_start = {
+        ["[f"] = "@function.outer",
+        ["[c"] = "@class.outer",
+    },
+    goto_previous_end = {
+        ["[F"] = "@function.outer",
+        ["[C"] = "@class.outer",
     },
 }
 
@@ -64,7 +56,7 @@ return {
     build = ":TSUpdate",
     cmd = { "TSUpdate", "TSInstall", "TSInstallConfigured" },
     dependencies = {
-        "nvim-treesitter/nvim-treesitter-textobjects",
+        { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
     },
     keys = {
         { "<leader>ti", "<cmd>checkhealth nvim-treesitter<cr>", desc = "Treesitter info" },
@@ -92,9 +84,25 @@ return {
             end,
         })
 
-        local ok, textobjects_plugin = pcall(require, "nvim-treesitter-textobjects")
-        if ok then
-            textobjects_plugin.setup(textobjects)
+        -- The main branch configures behavior only. Mappings use its explicit API.
+        require("nvim-treesitter-textobjects").setup({
+            select = { lookahead = true },
+            move = { set_jumps = true },
+        })
+        for key, capture in pairs(selections) do
+            vim.keymap.set({ "x", "o" }, key, function()
+                require("nvim-treesitter-textobjects.select").select_textobject(
+                    capture,
+                    "textobjects"
+                )
+            end, { desc = "Select " .. capture })
+        end
+        for method, mappings in pairs(movements) do
+            for key, capture in pairs(mappings) do
+                vim.keymap.set({ "n", "x", "o" }, key, function()
+                    require("nvim-treesitter-textobjects.move")[method](capture, "textobjects")
+                end, { desc = method:gsub("_", " ") .. " " .. capture })
+            end
         end
     end,
 }
