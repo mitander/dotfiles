@@ -68,6 +68,11 @@ vim.api.nvim_create_autocmd('VimEnter', {
                 end
                 assert(vim.env.PATH == vim.env.TEST_EXPECTED_PATH, 'editor startup must not override tool PATH')
                 assert(not require('lazy.core.config').plugins['mason.nvim'], 'Mason must not be registered')
+                assert(not package.loaded.outline, 'Outline must stay unloaded until requested')
+                local outline_spec = dofile(vim.env.DOTFILES_DIR .. '/nvim/.config/nvim/lua/mitander/plugins/outline.lua')
+                for _, command in ipairs(outline_spec.cmd) do
+                    assert(vim.fn.exists(':' .. command) == 2, 'Outline command lost: ' .. command)
+                end
                 local _, icon_color = require('nvim-web-devicons').get_icon_color('sample.go', 'go')
                 assert(
                     icon_color == require('flume').colors.icon_cyan,
@@ -103,6 +108,17 @@ vim.api.nvim_create_autocmd('VimEnter', {
                     end)
                     assert(vim.wait(2000, function() return done end), 'completion timed out')
                     vim.api.nvim_buf_get_lines = read_lines
+                end
+                if vim.bo.filetype == 'markdown' then
+                    local source = vim.api.nvim_get_current_win()
+                    if vim.fn.expand('%:t') == 'small.md' then
+                        vim.cmd.normal(' o')
+                    else
+                        vim.cmd.OutlineOpen()
+                    end
+                    assert(vim.wait(3000, function() return vim.bo.filetype == 'Outline' end), 'Outline did not open')
+                    vim.cmd.OutlineClose()
+                    assert(vim.api.nvim_get_current_win() == source, 'Outline close lost the editing window')
                 end
                 return result
             end, debug.traceback)
