@@ -27,7 +27,10 @@ export PATH="$PATH:/opt/homebrew/bin"
 # Repeated sourcing must not grow PATH or initialize interactive tools.
 "$FISH" --no-config -c 'source "$DOTFILES_TEST_CONFIG";
     set -l initial_path_count (count $PATH)
+    set -l initial_options "$FZF_CTRL_T_OPTS"
     source "$DOTFILES_TEST_CONFIG"
+    test "$FZF_CTRL_T_OPTS" = "$initial_options"; or exit 1
+    test (fish --no-config -c "source \"\$DOTFILES_TEST_CONFIG\"; printf %s \"\$FZF_CTRL_T_OPTS\"") = "$initial_options"; or exit 1
     test (count $PATH) -eq $initial_path_count; or exit 1
     set -l nix_index (contains -i -- "$HOME/.nix-profile/bin" $PATH)
     set -l brew_index (contains -i -- /opt/homebrew/bin $PATH)
@@ -38,6 +41,44 @@ export PATH="$PATH:/opt/homebrew/bin"
   echo 'FAIL: noninteractive shell initialized UI tools' >&2
   exit 1
 }
+
+# Options in quoted/escaped previews are not delimiter switches. A later --no-read0 loses.
+for options in '--preview "echo --read0"' '--preview echo\ --read0' '--query --read0' '--read0 --no-read0'; do
+  FZF_CTRL_T_OPTS="$options" "$FISH" --no-config -c 'set -l original "$FZF_CTRL_T_OPTS"
+    source "$DOTFILES_TEST_CONFIG"
+    test "$FZF_CTRL_T_OPTS" = "$original --read0"; or exit 1
+    source "$DOTFILES_TEST_CONFIG"
+    test "$FZF_CTRL_T_OPTS" = "$original --read0"; or exit 1'
+done
+
+# A trailing query value must not be mistaken for fzf's NUL-input switch.
+FZF_CTRL_T_OPTS='--query --read0' "$FISH" --no-config -c 'source "$DOTFILES_TEST_CONFIG"
+    set -gx FZF_DEFAULT_OPTS "$FZF_CTRL_T_OPTS"; set -e FZF_DEFAULT_OPTS_FILE
+    printf "first\\0second\\0" | "$argv[1]" --filter=second --print0' -- "$FZF_BINARY" >"$TEST_ROOT/query-selection"
+printf 'second\0' >"$TEST_ROOT/query-expected"
+cmp "$TEST_ROOT/query-expected" "$TEST_ROOT/query-selection"
+
+# Changing caller options after startup regenerates once, rather than reusing stale state.
+"$FISH" --no-config -c 'source "$DOTFILES_TEST_CONFIG"
+    set -gx FZF_CTRL_T_OPTS "--query --read0"
+    source "$DOTFILES_TEST_CONFIG"
+    test "$FZF_CTRL_T_OPTS" = "--query --read0 --read0"; or exit 1
+    source "$DOTFILES_TEST_CONFIG"
+    test "$FZF_CTRL_T_OPTS" = "--query --read0 --read0"; or exit 1'
+
+# Explicit XDG locations survive startup and so reloads the same configuration.
+mkdir -p "$TEST_ROOT/custom-config/fish"
+printf 'set -g reloaded_custom_config yes\n' >"$TEST_ROOT/custom-config/fish/config.fish"
+XDG_CONFIG_HOME="$TEST_ROOT/custom-config" XDG_DATA_HOME="$TEST_ROOT/custom-data" \
+  XDG_CACHE_HOME="$TEST_ROOT/custom-cache" XDG_DOWNLOAD_DIR="$TEST_ROOT/custom-downloads" \
+  "$FISH" --no-config -c 'set -l before "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_DOWNLOAD_DIR"
+    source "$DOTFILES_TEST_CONFIG"
+    test "$XDG_CONFIG_HOME" = "$before[1]"; or exit 1
+    test "$XDG_DATA_HOME" = "$before[2]"; or exit 1
+    test "$XDG_CACHE_HOME" = "$before[3]"; or exit 1
+    test "$XDG_DOWNLOAD_DIR" = "$before[4]"; or exit 1
+    so
+    test "$reloaded_custom_config" = yes; or exit 1'
 
 # Personal configuration must preserve Flume-owned colors and native tool settings.
 "$FISH" --no-config -c 'set -gx FZF_DEFAULT_OPTS_FILE /provided/fzf.opts
@@ -84,6 +125,18 @@ rm "$XDG_CONFIG_HOME/fish/conf.d/"*.fish
 for tool in fzf atuin zoxide; do
   [[ "$(grep -cx "$tool" "$DOTFILES_TEST_CALLS")" == 1 ]]
 done
+
+# Reload generates fzf bindings directly, without claiming application navigation.
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$DOTFILES_TEST_NAVIGATION"\n' >"$TEST_ROOT/bin/tmux"
+chmod +x "$TEST_ROOT/bin/tmux"
+export DOTFILES_TEST_NAVIGATION="$TEST_ROOT/navigation"
+TMUX_PANE=%42 "$FISH" --no-config -i -c 'source "$DOTFILES_TEST_CONFIG"
+    source "$DOTFILES_TEST_CONFIG"
+    not test -e "$DOTFILES_TEST_NAVIGATION"; or exit 1
+    fzf --filter=example
+    test $status -eq 0; or exit 1' >"$TEST_ROOT/output" 2>"$TEST_ROOT/error"
+printf 'set-option -pq -t %%42 @workspace_navigation application\nset-option -pu -t %%42 @workspace_navigation\n' >"$TEST_ROOT/expected-navigation"
+cmp "$TEST_ROOT/expected-navigation" "$DOTFILES_TEST_NAVIGATION"
 
 # Completion bindings survive reloads without changing Enter, Escape or Ctrl-J/K.
 "$FISH" --no-config -i -c 'source "$DOTFILES_TEST_CONFIG"

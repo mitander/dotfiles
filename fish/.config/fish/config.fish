@@ -78,7 +78,7 @@ function vim
 end
 
 # Configuration reload
-alias so "source ~/.config/fish/config.fish"
+alias so 'source "$XDG_CONFIG_HOME/fish/config.fish"'
 
 function dotfiles
     command dotfiles $argv
@@ -269,7 +269,12 @@ function __dotfiles_fzf_files
 end
 
 set -gx FZF_CTRL_T_COMMAND 'fish -c __dotfiles_fzf_files'
-set -gx FZF_CTRL_T_OPTS "$FZF_CTRL_T_OPTS --read0"
+# Keep caller options opaque: a trailing --read0 could be a query or preview argument.
+# Export our generated value so reloads and child shells do not append it again.
+if not set -q __dotfiles_fzf_ctrl_t_options; or test "$FZF_CTRL_T_OPTS" != "$__dotfiles_fzf_ctrl_t_options"
+    set -gx FZF_CTRL_T_OPTS "$FZF_CTRL_T_OPTS --read0"
+    set -gx __dotfiles_fzf_ctrl_t_options "$FZF_CTRL_T_OPTS"
+end
 
 # Editors and pagers
 set -gx EDITOR nvim
@@ -288,10 +293,10 @@ set -gx LESS_TERMCAP_ue (printf "\e[0m")
 set -gx LESS_TERMCAP_us (printf "\e[4;32m")
 
 # XDG directories
-set -gx XDG_DATA_HOME $HOME/.local/share
-set -gx XDG_CONFIG_HOME $HOME/.config
-set -gx XDG_CACHE_HOME $HOME/.cache
-set -gx XDG_DOWNLOAD_DIR $HOME/Downloads
+test -n "$XDG_DATA_HOME"; or set -gx XDG_DATA_HOME $HOME/.local/share
+test -n "$XDG_CONFIG_HOME"; or set -gx XDG_CONFIG_HOME $HOME/.config
+test -n "$XDG_CACHE_HOME"; or set -gx XDG_CACHE_HOME $HOME/.cache
+test -n "$XDG_DOWNLOAD_DIR"; or set -gx XDG_DOWNLOAD_DIR $HOME/Downloads
 
 # Extra paths
 contains ~/.local/bin $PATH
@@ -312,10 +317,10 @@ end
 # Local overrides and integrations
 test -r $HOME/.custom.fish; and source $HOME/.custom.fish
 
-test -f ~/.config/fish/scripts/fish-autosuggestions.fish; and source ~/.config/fish/scripts/fish-autosuggestions.fish
+test -f "$XDG_CONFIG_HOME/fish/scripts/fish-autosuggestions.fish"; and source "$XDG_CONFIG_HOME/fish/scripts/fish-autosuggestions.fish"
 
 if status is-interactive; and command -q fzf
-    fzf --fish 2>/dev/null | source
+    command fzf --fish 2>/dev/null | source
 
     function fzf
         __workspace_navigation_set
