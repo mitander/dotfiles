@@ -183,6 +183,30 @@ if arg[1] then
         vim.cmd.buffer(file_buffer)
         assert_followed("file.txt")
 
+        -- A burst of same-state events performs one reveal, not one per event.
+        local open = oil.open
+        local reveals = 0
+        oil.open = function(...)
+            reveals = reveals + 1
+            return open(...)
+        end
+        for _, event in ipairs({ "BufEnter", "WinEnter", "BufFilePost" }) do
+            vim.api.nvim_exec_autocmds(event, {})
+        end
+        local settled = false
+        vim.schedule(function()
+            settled = true
+        end)
+        assert(
+            vim.wait(3000, function()
+                return settled
+            end),
+            "follow callbacks did not settle"
+        )
+        oil.open = open
+        assert(reveals == 1, "coalesce duplicate sidebar reveals: " .. reveals)
+        assert_followed("file.txt")
+
         -- Switching editing windows follows the newly focused window too.
         local original_target = target
         vim.cmd.vsplit()

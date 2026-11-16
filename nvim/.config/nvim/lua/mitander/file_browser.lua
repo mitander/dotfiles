@@ -21,7 +21,7 @@ function M.setup()
     vim.api.nvim_create_autocmd("WinClosed", {
         group = vim.api.nvim_create_augroup("mitander_browser_quit", { clear = true }),
         callback = function(event)
-            local tab = vim.api.nvim_win_get_tabpage(tonumber(event.match))
+            local tab = vim.api.nvim_win_get_tabpage(assert(tonumber(event.match)))
             -- WinClosed runs before the window disappears. Recheck after transitions settle.
             vim.schedule(function()
                 if not vim.api.nvim_tabpage_is_valid(tab) then
@@ -58,6 +58,7 @@ function M.setup()
             end)
         end,
     })
+    local pending_follow = {}
     vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "BufFilePost" }, {
         group = vim.api.nvim_create_augroup("mitander_oil_follow", { clear = true }),
         callback = function()
@@ -76,8 +77,14 @@ function M.setup()
                 return
             end
 
-            -- Defer until buffer/window transitions settle, then discard stale events.
+            -- Only the latest transition for each sidebar needs a settled reveal.
+            local request = {}
+            pending_follow[sidebar] = request
             vim.schedule(function()
+                if pending_follow[sidebar] ~= request then
+                    return
+                end
+                pending_follow[sidebar] = nil
                 if
                     vim.api.nvim_get_current_win() ~= source
                     or vim.api.nvim_get_current_buf() ~= buffer
