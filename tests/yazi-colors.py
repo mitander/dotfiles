@@ -69,7 +69,7 @@ def check_native_selection(capture: str, filename: str) -> None:
 
 
 def main() -> None:
-    root, flume, capture = map(Path, sys.argv[1:4])
+    root, capture = Path(sys.argv[1]), Path(sys.argv[3])
     check_native_selection(capture.read_text(), sys.argv[4])
     theme = tomllib.loads((root / "yazi/.config/yazi/theme.toml").read_text())
     for section, item in (
@@ -81,6 +81,10 @@ def main() -> None:
         style = theme[section][item]
         if (style["fg"], style["bg"], style["reversed"]) != ("magenta", "reset", True):
             raise ValueError(f"{section}.{item} does not use the readable terminal selection pair")
+    if not sys.argv[2]:
+        return
+
+    flume = Path(sys.argv[2])
     for schema in ("dusk", "opal", "mira", "mesa"):
         colors = json.loads((flume / f"extras/palette/flume-{schema}.json").read_text())["colors"]
         # Reversal makes the terminal canvas the text and ANSI magenta the fill.

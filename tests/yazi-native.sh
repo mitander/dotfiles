@@ -33,16 +33,13 @@ assert_flat_chrome() {
   if [[ -n ${YAZI_TEST_CAPTURE:-} ]]; then
     printf '%s\n' "$screen" >"$YAZI_TEST_CAPTURE"
   fi
-  [[ $screen =~ $'\e'\[([0-9]+\;)*7(\;[0-9]+)*m ]] || fail 'Selection does not reverse terminal magenta onto the canvas'
-  [[ $screen == *'38;5;5'* ]] || fail 'Selection does not use the terminal magenta palette'
-  if [[ -n ${FLUME_RUNTIME:-} ]]; then
-    printf '%s\n' "$screen" >"$TEST_ROOT/colors.ansi"
-    python3 "$ROOT/tests/yazi-colors.py" "$ROOT" "$FLUME_RUNTIME" "$TEST_ROOT/colors.ansi" "$name"
-  fi
+  printf '%s\n' "$screen" >"$TEST_ROOT/colors.ansi"
+  python3 "$ROOT/tests/yazi-colors.py" "$ROOT" "${FLUME_RUNTIME:-}" "$TEST_ROOT/colors.ansi" "$name"
 }
 
 YAZI_BINARY=$(command -v yazi)
-[[ $("$YAZI_BINARY" --version) == 'Yazi 26.5.6'* ]] || fail 'This fixture targets Yazi 26.5.6'
+# Report the exercised build. The flake owns the pin, while this test checks behavior.
+"$YAZI_BINARY" --version
 export TEST_ROOT
 export HOME="$TEST_ROOT/home" XDG_CONFIG_HOME="$TEST_ROOT/config" XDG_CACHE_HOME="$TEST_ROOT/cache"
 export XDG_DATA_HOME="$TEST_ROOT/data" XDG_STATE_HOME="$TEST_ROOT/state"
@@ -138,4 +135,4 @@ for project in one two; do
   [[ ! -e "$TEST_ROOT/editor" ]] || fail 'Folder o launched the editor'
   tmux -L "$SOCKET" kill-window -t trial:files
 done
-printf '%s\n' 'Yazi 26.5.6: real editor and system opener routing passed in two Workspace roots'
+printf '%s\n' 'PASS: native Yazi editor and system opener routing in two Workspace roots'
