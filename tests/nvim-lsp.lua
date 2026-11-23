@@ -37,6 +37,43 @@ local function check()
     local enter = vim.keycode("<C-]><CR>")
     assert(vim.deep_equal(fed, { enter, enter }), "cmdline <CR> must expand abbreviations")
 
+    -- <Tab> completes, and accepted directories keep their "/" so the menu reopens inside them.
+    assert(blink.opts.sources.providers.path.opts.trailing_slash == true)
+    assert(blink.opts.sources.providers.snippets.min_keyword_length == 1)
+    local tab_calls = {}
+    local function tab_with(snippet_active)
+        return blink.opts.keymap["<Tab>"][1]({
+            snippet_active = function()
+                return snippet_active
+            end,
+            accept = function()
+                tab_calls[#tab_calls + 1] = "accept"
+                return true
+            end,
+            select_and_accept = function()
+                tab_calls[#tab_calls + 1] = "select_and_accept"
+                return true
+            end,
+        })
+    end
+    assert(tab_with(false) and tab_with(true))
+    assert(
+        vim.deep_equal(tab_calls, { "select_and_accept", "accept" }),
+        "<Tab> must only accept an explicit selection inside a snippet"
+    )
+    assert(blink.opts.keymap["<Tab>"][2] == "snippet_forward")
+    local cmdline = blink.opts.cmdline
+    assert(vim.deep_equal(cmdline.sources, { "cmdline" }))
+    assert(
+        cmdline.completion.list.selection.preselect == false,
+        "a pasted command must run as typed, not as the first candidate"
+    )
+    assert(
+        vim.deep_equal(
+            cmdline.keymap["<Tab>"],
+            { "select_and_accept", "show_and_insert_or_accept_single" }
+        )
+    )
 
     local configured, enabled = {}, {}
     local capabilities =

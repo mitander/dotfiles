@@ -69,17 +69,34 @@ return {
     opts = {
         keymap = {
             preset = "none",
-            ["<C-k>"] = { "select_prev", "fallback" },
+            ["<C-n>"] = { "select_next", "fallback" },
+            ["<C-p>"] = { "select_prev", "fallback" },
             ["<C-j>"] = { "select_next", "fallback" },
+            ["<C-k>"] = { "select_prev", "fallback" },
             ["<C-u>"] = { "scroll_documentation_up", "fallback" },
             ["<C-d>"] = { "scroll_documentation_down", "fallback" },
-            ["<C-e>"] = { "hide", "fallback" },
+            ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
+            -- cancel restores the text from before auto_insert previewed an item.
+            ["<C-e>"] = { "cancel", "fallback" },
             ["<CR>"] = { "accept", "fallback" },
+            -- Accept the highlighted item, or the first one when nothing is highlighted.
+            -- Inside a snippet, only accept an explicit selection so <Tab> still jumps.
+            -- Accepting a directory inserts its trailing "/", which reopens the menu inside it.
+            ["<Tab>"] = {
+                function(cmp)
+                    if cmp.snippet_active() then
+                        return cmp.accept()
+                    end
+                    return cmp.select_and_accept()
+                end,
+                "snippet_forward",
+                "fallback",
+            },
             ["<S-Tab>"] = { "snippet_backward", "fallback" },
-            ["<C-p>"] = { "select_prev", "fallback" },
-            ["<C-n>"] = { "select_next", "fallback" },
         },
         appearance = {
+            -- Flume styles CmpItem* but not BlinkCmp*. Deprecated upstream; drop it once
+            -- flume links the BlinkCmp groups (that change needs new showcase captures).
             use_nvim_cmp_as_default = true,
             nerd_font_variant = "mono",
         },
@@ -87,8 +104,6 @@ return {
             default = { "lsp", "path", "snippets", "buffer" },
             providers = {
                 buffer = {
-                    name = "Buffer",
-                    module = "blink.cmp.sources.buffer",
                     max_items = 5,
                     opts = {
                         get_bufnrs = function()
@@ -97,25 +112,27 @@ return {
                     },
                 },
                 snippets = {
-                    name = "Snippets",
-                    module = "blink.cmp.sources.snippets",
+                    -- After a trigger character such as "/" the keyword is empty and every
+                    -- snippet matches, burying the directory listing.
+                    min_keyword_length = 1,
                 },
                 path = {
-                    name = "Path",
-                    module = "blink.cmp.sources.path",
                     opts = {
-                        trailing_slash = false,
+                        trailing_slash = true,
                         label_trailing_slash = true,
                     },
-                },
-                lsp = {
-                    name = "LSP",
-                    module = "blink.cmp.sources.lsp",
                 },
             },
         },
         cmdline = {
+            -- Buffer words are noise when typing Ex commands.
+            sources = { "cmdline" },
             keymap = {
+                -- Same as insert mode: accept, and descend when the item is a directory.
+                -- Hidden menu keeps the preset: open it, or complete a lone match.
+                ["<Tab>"] = { "select_and_accept", "show_and_insert_or_accept_single" },
+                ["<C-j>"] = { "select_next", "fallback" },
+                ["<C-k>"] = { "select_prev", "fallback" },
                 -- The cmdline preset does not inherit the top-level <CR> map.
                 -- Accept the highlighted item and execute it in one keypress.
                 -- Mapped and noremap keys never expand abbreviations such as :W or :mes, and
@@ -134,6 +151,15 @@ return {
                 },
             },
             completion = {
+                -- Cmdline mode has its own defaults (preselect = true) and does not
+                -- inherit completion.list below. Without this, <CR> accepts the first
+                -- candidate instead of running the typed or pasted command.
+                list = {
+                    selection = {
+                        preselect = false,
+                        auto_insert = true,
+                    },
+                },
                 menu = {
                     auto_show = should_show_cmdline_menu,
                 },

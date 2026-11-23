@@ -88,7 +88,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
                 if vim.bo.filetype == 'lua' and not require('mitander.buffer_limits').is_large(0) then
                     local spec = dofile(vim.env.DOTFILES_DIR .. '/nvim/.config/nvim/lua/mitander/plugins/blink.lua')
                     local provider = spec.opts.sources.providers.buffer
-                    local source = require(provider.module).new(provider.opts)
+                    local source = require('blink.cmp.sources.buffer').new(provider.opts)
                     vim.cmd.vsplit()
                     local large = vim.api.nvim_create_buf(true, false)
                     vim.api.nvim_win_set_buf(0, large)
