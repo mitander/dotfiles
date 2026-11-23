@@ -16,6 +16,7 @@ local function check()
     assert(vim.deep_equal(blink.opts.keymap["<CR>"], { "accept", "fallback" }))
     assert(vim.deep_equal(blink.opts.cmdline.keymap["<CR>"], { "accept_and_enter", "fallback" }))
 
+
     local configured, enabled = {}, {}
     local capabilities =
         { textDocument = { completion = { completionItem = { snippetSupport = true } } } }
@@ -24,9 +25,20 @@ local function check()
             return capabilities
         end,
     }
-    vim.lsp.config = function(name, opts)
-        configured[name] = opts
-    end
+    -- lsp.lua wraps nvim-lspconfig's oxlint defaults, so the stub also exposes them by name.
+    local upstream_oxlint = {
+        root_dir = function(_, on_dir)
+            on_dir(nil)
+        end,
+        before_init = function(_, config)
+            config.upstream_before_init = true
+        end,
+    }
+    vim.lsp.config = setmetatable({ oxlint = upstream_oxlint }, {
+        __call = function(_, name, opts)
+            configured[name] = opts
+        end,
+    })
     vim.lsp.enable = function(name)
         enabled[name] = true
     end
@@ -38,6 +50,34 @@ local function check()
         "TypeScript must use the installed ts_ls configuration"
     )
     assert(not configured.tsc and not enabled.tsc)
+
+    local oxlint = configured.oxlint
+    local function oxlint_root(file)
+        local buf = vim.fn.bufadd(file)
+        local found = {}
+        oxlint.root_dir(buf, function(dir)
+            found[#found + 1] = dir
+        end)
+        vim.api.nvim_buf_delete(buf, { force = true })
+        return found
+    end
+    local explicit = vim.fn.tempname()
+    vim.fn.mkdir(explicit .. "/src", "p")
+    vim.fn.writefile({}, explicit .. "/oxlint.config.js")
+    explicit = vim.uv.fs_realpath(explicit)
+    assert(
+        vim.deep_equal(oxlint_root(explicit .. "/src/a.ts"), { explicit }),
+        "oxlint must root at an explicit oxlint.config.js"
+    )
+    local bare = vim.fn.tempname()
+    vim.fn.mkdir(bare, "p")
+    assert(#oxlint_root(bare .. "/a.ts") == 0, "projects without oxlint must not start a server")
+    local oxlint_config = { root_dir = explicit }
+    oxlint.before_init({}, oxlint_config)
+    assert(oxlint_config.settings.configPath == "oxlint.config.js")
+    assert(oxlint_config.upstream_before_init, "upstream oxlint initialization must still run")
+    vim.fn.delete(explicit, "rf")
+    vim.fn.delete(bare, "rf")
     assert(vim.tbl_contains(lsp.ft, "markdown"), "Markdown must trigger LSP loading")
     assert(vim.tbl_contains(lsp.ft, "markdown.mdx"), "MDX must trigger LSP loading")
     assert(not vim.tbl_contains(lsp.ft, "text"), "plain text must not trigger LSP loading")

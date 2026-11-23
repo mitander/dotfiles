@@ -226,6 +226,50 @@ return {
             end,
         })
 
+        -- Upstream oxlint misses oxlint.config.js and calls on_dir(nil) when no marker is found,
+        -- which starts a PATH oxlint in every JS/TS buffer. Prefer the config file's directory so
+        -- the project-local node_modules/.bin/oxlint is used, and skip projects without oxlint.
+        local oxlint_discovered_configs =
+            { ".oxlintrc.json", ".oxlintrc.jsonc", "oxlint.config.ts", "oxlint.config.mts" }
+        -- oxlint only reads these when named explicitly (`oxlint -c`, LSP `configPath`).
+        local oxlint_explicit_configs =
+            { "oxlint.config.js", "oxlint.config.mjs", "oxlint.config.cjs" }
+
+        local oxlint_root_dir = vim.lsp.config.oxlint.root_dir
+        opts.servers.oxlint.root_dir = function(bufnr, on_dir)
+            local root = vim.fs.root(
+                bufnr,
+                vim.list_extend(vim.list_slice(oxlint_discovered_configs), oxlint_explicit_configs)
+            )
+            if root then
+                on_dir(root)
+                return
+            end
+            oxlint_root_dir(bufnr, function(upstream_root)
+                if upstream_root then
+                    on_dir(upstream_root)
+                end
+            end)
+        end
+
+        -- Match the project's `oxlint -c <config> --type-aware` scripts for configs the server
+        -- cannot discover. Type-aware linting needs the project's tsgolint.
+        local oxlint_before_init = vim.lsp.config.oxlint.before_init
+        opts.servers.oxlint.before_init = function(params, config)
+            local root = config.root_dir
+            for _, name in ipairs(root and oxlint_explicit_configs or {}) do
+                if uv.fs_stat(vim.fs.joinpath(root, name)) then
+                    local tsgolint = vim.fs.joinpath(root, "node_modules/.bin/tsgolint")
+                    config.settings = vim.tbl_extend("keep", config.settings or {}, {
+                        configPath = name,
+                        typeAware = vim.fn.executable(tsgolint) == 1 or nil,
+                    })
+                    break
+                end
+            end
+            oxlint_before_init(params, config)
+        end
+
         local defaults = {
             capabilities = opts.capabilities,
             flags = opts.flags,
