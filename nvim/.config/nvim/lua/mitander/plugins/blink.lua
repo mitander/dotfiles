@@ -118,7 +118,20 @@ return {
             keymap = {
                 -- The cmdline preset does not inherit the top-level <CR> map.
                 -- Accept the highlighted item and execute it in one keypress.
-                ["<CR>"] = { "accept_and_enter", "fallback" },
+                -- Mapped and noremap keys never expand abbreviations such as :W or :mes, and
+                -- blink's accept_and_enter feeds a noremap <CR>. <C-]> is the one key that
+                -- expands them, so feed it before executing, with or without a selection.
+                ["<CR>"] = {
+                    function(cmp)
+                        local function enter()
+                            vim.api.nvim_feedkeys(vim.keycode("<C-]><CR>"), "n", false)
+                        end
+                        if not cmp.accept({ callback = enter }) then
+                            enter()
+                        end
+                        return true
+                    end,
+                },
             },
             completion = {
                 menu = {

@@ -14,7 +14,28 @@ local function check()
     assert(blink.opts.completion.list.selection.preselect == false)
     assert(blink.opts.completion.list.selection.auto_insert == true)
     assert(vim.deep_equal(blink.opts.keymap["<CR>"], { "accept", "fallback" }))
-    assert(vim.deep_equal(blink.opts.cmdline.keymap["<CR>"], { "accept_and_enter", "fallback" }))
+    -- Cmdline <CR> must feed <C-]> so abbreviations expand, whether or not an item is accepted.
+    local feedkeys = vim.api.nvim_feedkeys
+    local fed = {}
+    vim.api.nvim_feedkeys = function(keys)
+        fed[#fed + 1] = keys
+    end
+    local cmdline_enter = blink.opts.cmdline.keymap["<CR>"][1]
+    local accepted
+    assert(cmdline_enter({
+        accept = function(opts)
+            accepted = opts
+            return true
+        end,
+    }))
+    assert(#fed == 0, "an accepted item must execute from the accept callback")
+    accepted.callback()
+    assert(cmdline_enter({
+        accept = function() end,
+    }))
+    vim.api.nvim_feedkeys = feedkeys
+    local enter = vim.keycode("<C-]><CR>")
+    assert(vim.deep_equal(fed, { enter, enter }), "cmdline <CR> must expand abbreviations")
 
 
     local configured, enabled = {}, {}
