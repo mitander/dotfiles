@@ -20,18 +20,28 @@ end
 local project = vim.fn.tempname()
 
 local function check()
-    local history_requests = 0
-    vim.api.nvim_create_user_command("Fidget", function(opts)
-        assert(opts.args == "history")
-        history_requests = history_requests + 1
-    end, { nargs = "*" })
     spec("fidget").init()
+    assert(vim.api.nvim_get_commands({}).Messages, "fidget should define :Messages")
+    -- Replace the view with a counter. The abbreviation only names the command.
+    local history_requests = 0
+    vim.api.nvim_create_user_command("Messages", function()
+        history_requests = history_requests + 1
+    end, {})
     local function type_command(command)
         local keys = vim.api.nvim_replace_termcodes(":" .. command .. "<CR>", true, false, true)
         vim.api.nvim_feedkeys(keys, "xt", false)
     end
+    -- Headless feedkeys expands only the first typed abbreviation per process, so the
+    -- shorter forms are checked through their definitions.
     type_command("messages")
-    assert(history_requests == 1, "typed :messages should open notification history")
+    assert(history_requests == 1, "typed :messages should open the combined message view")
+    for _, name in ipairs({ "mes", "mess", "messa", "messag", "message" }) do
+        local abbrev = vim.fn.maparg(name, "c", true, true)
+        assert(
+            abbrev.lhs == name and abbrev.expr == 1 and abbrev.rhs:find("'Messages'", 1, true),
+            "typed :" .. name .. " should open the combined message view"
+        )
+    end
     type_command("let g:message_literal = 'messages'")
     assert(vim.g.message_literal == "messages", "abbreviation must not rewrite command arguments")
     type_command("execute 'messages'")
