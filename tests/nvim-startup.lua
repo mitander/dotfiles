@@ -10,7 +10,7 @@ local function check()
     assert(vim.fn.isdirectory(plugins .. "/lazy.nvim") == 1, "install plugins separately first")
     vim.fn.mkdir(temporary .. "/config", "p")
     vim.fn.mkdir(temporary .. "/data/nvim", "p")
-    vim.fn.mkdir(temporary .. "/files", "p")
+    vim.fn.mkdir(temporary .. "/files/dprint/.config", "p")
     vim.fn.writefile({}, temporary .. "/files/.marksman.toml")
     assert(vim.uv.fs_symlink(config, temporary .. "/config/nvim"))
     assert(vim.uv.fs_symlink(plugins, temporary .. "/data/nvim/lazy"))
@@ -126,7 +126,32 @@ vim.api.nvim_create_autocmd('VimEnter', {
                 vim.fn.writefile({ vim.json.encode(success and response or { error = response }) }, vim.env.TEST_RESULT)
                 vim.cmd('qa!')
             end
-            if ok and vim.fn.expand('%:t') == 'small.lua' then
+            if ok and vim.fn.expand('%:t') == 'large.lua' then
+                vim.api.nvim_input(':e dprint/')
+                local deadline = vim.uv.hrtime() + 5e9
+                local function check_hidden()
+                    local items = require('blink.cmp').get_items()
+                    if (#items ~= 1 or items[1].label ~= '.config/') and vim.uv.hrtime() < deadline then
+                        vim.defer_fn(check_hidden, 10)
+                        return
+                    end
+                    if #items ~= 1 or items[1].label ~= '.config/' then
+                        finish(false, 'expected only .config/ after :e dprint/: ' .. vim.inspect(items))
+                        return
+                    end
+                    vim.api.nvim_input('<Tab>')
+                    local function check_inserted()
+                        local line = vim.fn.getcmdline()
+                        if line ~= 'e dprint/.config/' and vim.uv.hrtime() < deadline then
+                            vim.defer_fn(check_inserted, 10)
+                            return
+                        end
+                        finish(line == 'e dprint/.config/', line == 'e dprint/.config/' and result or line)
+                    end
+                    vim.defer_fn(check_inserted, 10)
+                end
+                vim.defer_fn(check_hidden, 10)
+            elseif ok and vim.fn.expand('%:t') == 'small.lua' then
                 vim.v.errmsg = ''
                 vim.api.nvim_input(':mes')
                 local deadline = vim.uv.hrtime() + 5e9

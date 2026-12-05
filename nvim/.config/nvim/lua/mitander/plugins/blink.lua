@@ -61,6 +61,33 @@ local function should_show_cmdline_menu(ctx)
     return not (command and quiet_cmdline_commands[command:lower()])
 end
 
+local path_completion = { file = true, dir = true, file_in_path = true, dir_in_path = true }
+
+local function complete_cmdline(source, ctx, callback)
+    local line = ctx.line
+    if
+        ctx.mode ~= "cmdline"
+        or vim.fn.getcmdtype() ~= ":"
+        or ctx.cursor[2] ~= #line
+        or line:sub(-1) ~= "/"
+        or not path_completion[vim.fn.getcompletiontype(line)]
+    then
+        return source:get_completions(ctx, callback)
+    end
+
+    -- Ask Ex with a leading dot so directory-only commands and 'wildignore' still apply.
+    local hidden = vim.fn.getcompletion(line .. ".", "cmdline", true)
+    return source:get_completions(ctx, function(result)
+        for _, path in ipairs(hidden) do
+            local name = path:match("([^/]+/?)$")
+            if name and name:sub(1, 1) == "." and name ~= "./" and name ~= "../" then
+                table.insert(result.items, { label = name, insertText = vim.fn.fnameescape(name) })
+            end
+        end
+        callback(result)
+    end)
+end
+
 return {
     "saghen/blink.cmp",
     event = { "InsertEnter", "CmdlineEnter" },
@@ -103,6 +130,7 @@ return {
         sources = {
             default = { "lsp", "path", "snippets", "buffer" },
             providers = {
+                cmdline = { override = { get_completions = complete_cmdline } },
                 buffer = {
                     max_items = 5,
                     opts = {
