@@ -43,7 +43,7 @@ nvim-startup)
   nvim --clean --headless -l tests/nvim-startup.lua
   plugins="${NVIM_LAZY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy}"
   nvim --clean --headless -l tests/nvim-textobjects.lua "$plugins"
-  nvim --clean --headless -l tests/nvim-options.lua "$plugins/nvim-bqf"
+  nvim --clean --headless -l tests/nvim-options.lua "$plugins/nvim-bqf" "${FLUME_RUNTIME:-$PWD/themes/flume}"
   nvim --clean --headless -l tests/nvim-diff.lua "$plugins/diffbandit.nvim"
   nvim --clean --headless -l tests/nvim-markdown.lua "${XDG_DATA_HOME:-$HOME/.local/share}/nvim/site"
   ;;
