@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Delta hardcodes inverse video on the side-by-side truncation marker. Map only
+# that styled glyph to terminal palette slot 8, leaving Flume's diff colors intact.
+set -o pipefail
+delta --paging=never --wrap-max-lines=0 --line-numbers-left-format='' --line-numbers-right-format='' "$@" |
+  perl -pe 's/\e\[7m(\xE2\x86\x92)\e\[0m/\e[90m$1\e[0m/g'

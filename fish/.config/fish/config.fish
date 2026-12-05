@@ -126,6 +126,17 @@ function tm
 end
 alias tls "tmux ls"
 
+# Flume exports base,theme at startup. Give our renderer precedence while keeping
+# Flume's GUI colors and leaving unrelated caller-supplied config lists alone.
+set -l lg_dir "$HOME/.config/lazygit"
+set -q XDG_CONFIG_HOME; and set lg_dir "$XDG_CONFIG_HOME/lazygit"
+set -l lg_files (string split , -- "$LG_CONFIG_FILE")
+if test (count $lg_files) -eq 2; and test "$lg_files[1]" = "$lg_dir/config.yml"; and test -f "$lg_dir/flume.yml"; and test (path resolve -- "$lg_files[2]") = (path resolve -- "$lg_dir/flume.yml")
+    if test -f "$lg_dir/diff.yml"
+        set -gx LG_CONFIG_FILE "$LG_CONFIG_FILE,$lg_dir/diff.yml"
+    end
+end
+
 # Git
 function gg
     if test -n "$TMUX"

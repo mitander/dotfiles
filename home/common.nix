@@ -65,6 +65,7 @@ in {
         gotools
         jq
         lazygit
+        perl
         neovim
         tree-sitter
         unzip
@@ -130,6 +131,7 @@ in {
       "fish/config.fish".source = live "fish/.config/fish/config.fish";
       "ghostty/config".source = live "ghostty/.config/ghostty/config";
       "lazygit/config.yml".source = live "lazygit/.config/lazygit/config.yml";
+      "lazygit/diff.yml".source = live "lazygit/.config/lazygit/diff.yml";
       "lazygit/flume.yml".source = live "themes/flume/extras/current/lazygit.yml";
       "lsd/config.yaml".source = live "lsd/.config/lsd/config.yaml";
       "nvim".source = live "nvim/.config/nvim";
@@ -155,6 +157,7 @@ in {
   home.file = {
     ".gitconfig".source = live "git/.gitconfig";
     ".local/bin/dotfiles".source = live "scripts/dotfiles";
+    ".local/bin/lazygit-diff".source = live "scripts/lazygit-diff";
     ".local/bin/myran-yazi".source = live "scripts/myran-yazi";
     ".local/bin/dotfiles-format".source = live "scripts/format.sh";
     ".local/bin/ltui".source = live "tracker-tui/launch";

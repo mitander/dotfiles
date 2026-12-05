@@ -94,6 +94,17 @@ XDG_CONFIG_HOME="$TEST_ROOT/custom-config" XDG_DATA_HOME="$TEST_ROOT/custom-data
     test "$fish_color_autosuggestion" = abcdef; or exit 1
     not functions -q lazygit; or exit 1'
 
+# A Flume-managed list keeps the live theme but gives the personal renderer precedence.
+mkdir -p "$XDG_CONFIG_HOME/lazygit"
+: >"$TEST_ROOT/theme.yml"
+: >"$XDG_CONFIG_HOME/lazygit/diff.yml"
+ln -s "$TEST_ROOT/theme.yml" "$XDG_CONFIG_HOME/lazygit/flume.yml"
+"$FISH" --no-config -c 'set -l base "$XDG_CONFIG_HOME/lazygit/config.yml"
+    set -gx LG_CONFIG_FILE "$base,$argv[1]"
+    source "$DOTFILES_TEST_CONFIG"
+    source "$DOTFILES_TEST_CONFIG"
+    test "$LG_CONFIG_FILE" = "$base,$argv[1],$XDG_CONFIG_HOME/lazygit/diff.yml"' -- "$TEST_ROOT/theme.yml"
+
 # Only explicit successful reload/apply refresh installed Flume fragments in this shell.
 mkdir -p "$XDG_CONFIG_HOME/fish/conf.d"
 printf 'set -g fish_color_error abcdef\n' >"$XDG_CONFIG_HOME/fish/conf.d/flume.fish"
