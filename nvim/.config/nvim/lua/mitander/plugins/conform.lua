@@ -38,6 +38,7 @@ return {
             rust = { "rustfmt" },
             go = { "gofmt", "goimports" },
             gleam = { "gleam" },
+            roc = { "roc" },
             javascript = prettier_or_dprint,
             typescript = prettier_or_dprint,
             javascriptreact = prettier_or_dprint,
@@ -65,6 +66,7 @@ return {
         -- Keep saves bounded. Slow formatting remains available via <leader>f.
         format_on_save = { timeout_ms = 500 },
         formatters = {
+            roc = { args = { "fmt", "--stdin" } },
             fish_indent = { command = vim.fn.expand("~/.nix-profile/bin/fish_indent") },
             goimports = { prepend_args = { "-local", "github.com" } },
             -- Unavailable without a Prettier config file or a package.json "prettier" key.

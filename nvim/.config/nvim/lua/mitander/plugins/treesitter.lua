@@ -1,6 +1,7 @@
 local languages = {
     "go",
     "gleam",
+    "roc",
     "erlang",
     "zig",
     "rust",

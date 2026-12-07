@@ -69,6 +69,7 @@ return {
         "objc",
         "objcpp",
         "python",
+        "roc",
         "rust",
         "svelte",
         "typescript",
@@ -91,6 +92,10 @@ return {
         servers = {
             gopls = {},
             gleam = {},
+            roc_ls = {
+                cmd = { "roc", "experimental-lsp" },
+                root_markers = { "main.roc", ".git" },
+            },
             jsonls = {},
             marksman = {},
             clangd = {},
