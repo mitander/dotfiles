@@ -1,3 +1,8 @@
+local function pane_extension(filetype, title)
+    local sections = { lualine_c = { title } }
+    return { filetypes = { filetype }, sections = sections, inactive_sections = sections }
+end
+
 local function browser_extension(filetype, label, directory)
     local function title()
         local path = directory()
@@ -8,8 +13,7 @@ local function browser_extension(filetype, label, directory)
         local text = label .. " · " .. (name == "" and "/" or name .. "/")
         return (text:gsub("%%", "%%%%"))
     end
-    local sections = { lualine_c = { title } }
-    return { filetypes = { filetype }, sections = sections, inactive_sections = sections }
+    return pane_extension(filetype, title)
 end
 
 local function make_opts()
@@ -25,6 +29,9 @@ local function make_opts()
             end),
             browser_extension("NvimTree", "Tree", function()
                 return require("nvim-tree.core").get_cwd()
+            end),
+            pane_extension("Outline", function()
+                return "Symbols"
             end),
         },
         sections = {

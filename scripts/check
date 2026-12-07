@@ -60,6 +60,8 @@ files)
   plugins="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy"
   nvim --clean --headless -l tests/nvim-files.lua \
     "${NVIM_OIL_DIR:-$plugins/oil.nvim}" "${NVIM_TREE_DIR:-$plugins/nvim-tree.lua}" "${NVIM_LUALINE_DIR:-$plugins/lualine.nvim}"
+  nvim --clean --headless -l tests/nvim-outline.lua \
+    "${NVIM_OUTLINE_DIR:-$plugins/outline.nvim}" "${NVIM_LUALINE_DIR:-$plugins/lualine.nvim}"
   ;;
 preview)
   # Exercise the pinned preview plugin with disposable loopback connections.
