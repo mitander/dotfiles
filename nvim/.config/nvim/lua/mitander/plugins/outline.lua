@@ -57,7 +57,12 @@ return {
     end,
     opts = {
         keymaps = { goto_location = { "<CR>", "<LeftRelease>" } },
-        outline_window = { width = 34, relative_width = false },
+        outline_window = {
+            width = 34,
+            relative_width = false,
+            auto_jump = true,
+            jump_highlight_duration = false,
+        },
         guides = { enabled = false },
         symbol_folding = {
             autofold_depth = 1,

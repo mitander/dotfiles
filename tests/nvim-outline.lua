@@ -117,4 +117,36 @@ assert(
     end),
     "clicking LIMIT did not jump to its source"
 )
-print("PASS: outline kind colors, long names, pane title, active fold and mouse jump")
+vim.cmd.OutlineFocusOutline()
+vim.cmd("normal! G")
+for _, direction in ipairs({ "up", "down" }) do
+    api.nvim_input_mouse("wheel", direction, "", 0, origin[1], origin[2])
+    api.nvim_feedkeys(vim.fn.getcharstr(), "mx", false)
+    vim.cmd.doautocmd("CursorMoved")
+    local selected = api.nvim_win_get_cursor(win)[1]
+    assert(row(selected):find(direction == "up" and "LIMIT" or long_name, 1, true), row(selected))
+    assert(api.nvim_get_current_win() == win, "wheel preview stole focus")
+    assert(vim.wo[code_win].cursorline, "preview row must use the source window's cursorline")
+    assert(not api.nvim_get_namespaces()._outline_nvim_flash, "preview must not flash")
+    assert(api.nvim_win_get_cursor(code_win)[1] == (direction == "up" and 3 or 4))
+end
+vim.cmd.OutlineFocusCode()
+follow_line(3, 3)
+vim.cmd.OutlineFocusOutline()
+vim.cmd("normal! gg")
+vim.cmd.doautocmd("CursorMoved")
+assert(api.nvim_buf_line_count(outline_buf) == 3, "browsing should not unfold Client")
+assert(api.nvim_win_get_cursor(code_win)[1] == 1, "selecting Client should jump to its definition")
+vim.cmd("normal l")
+assert(row(2):find("connect", 1, true), "l should reveal the method")
+vim.cmd("normal! j")
+vim.cmd.doautocmd("CursorMoved")
+assert(
+    api.nvim_get_current_win() == win and api.nvim_win_get_cursor(code_win)[1] == 2,
+    "j should preview without leaving Symbols"
+)
+vim.cmd("normal h")
+assert(api.nvim_buf_line_count(outline_buf) == 3, "h should close Client")
+vim.cmd.OutlineFocusCode()
+assert(not vim.wo[code_win].cursorline, "restore the original cursorline option after browsing")
+print("PASS: outline labels, pane title, active fold, mouse jump and steady wheel preview")
