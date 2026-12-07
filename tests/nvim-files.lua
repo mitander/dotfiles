@@ -300,6 +300,13 @@ if arg[1] then
             assert(not vim.w[win].oil_sidebar, "Oil sidebar stayed open beside the tree")
         end
         -- Default Enter expands folders and shows their nested files.
+        assert(
+            vim.o.guicursor:find("n:TreeHiddenCursor", 1, true),
+            "tree navigation cursor visible"
+        )
+        local cursor_hl = vim.api.nvim_get_hl(0, { name = "TreeHiddenCursor" })
+        assert(cursor_hl.blend == 100, "tree cursor needs a transparent TUI attribute")
+        assert(vim.wo.cursorline, "tree selection needs a line highlight")
         local tree_buffer = vim.api.nvim_get_current_buf()
         local enter
         for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(tree_buffer, "n")) do
@@ -400,6 +407,7 @@ if arg[1] then
             "open tree must follow the active file"
         )
         assert(vim.api.nvim_get_current_win() == edit_win, "tree following stole focus")
+        assert(not vim.o.guicursor:find("TreeHiddenCursor", 1, true), "editor cursor stayed hidden")
         assert(
             vim.uv.fs_realpath(require("nvim-tree.core").get_cwd()) == vim.uv.fs_realpath(directory),
             "following must preserve the project root"

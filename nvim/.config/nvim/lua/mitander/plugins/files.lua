@@ -74,6 +74,7 @@ return {
 
             local icons = require("mitander.icons")
             opts.renderer = {
+                add_trailing = true,
                 icons = {
                     glyphs = {
                         folder = {
@@ -97,6 +98,36 @@ return {
                 },
             }
             require("nvim-tree").setup(opts)
+
+            -- guicursor is global. Hide only the navigation cursor, not the
+            -- command-line cursor when searching or renaming from the tree.
+            local saved_cursor
+            local function tree_cursor()
+                if vim.bo.filetype == "NvimTree" then
+                    if saved_cursor == nil then
+                        saved_cursor = vim.o.guicursor
+                        vim.opt.guicursor:append("n:TreeHiddenCursor")
+                    end
+                elseif saved_cursor ~= nil then
+                    vim.o.guicursor = saved_cursor
+                    saved_cursor = nil
+                end
+            end
+            local cursor_group = vim.api.nvim_create_augroup("ProjectTreeCursor", { clear = true })
+            local function cursor_highlight()
+                -- A blend-only group has no TUI attribute ID on Neovim 0.12.
+                vim.api.nvim_set_hl(0, "TreeHiddenCursor", { reverse = true, blend = 100 })
+            end
+            cursor_highlight()
+            vim.api.nvim_create_autocmd(
+                "ColorScheme",
+                { group = cursor_group, callback = cursor_highlight }
+            )
+            vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "FileType" }, {
+                group = cursor_group,
+                callback = tree_cursor,
+            })
+            tree_cursor()
 
             local function follow()
                 local buf = vim.api.nvim_get_current_buf()
