@@ -3,3 +3,7 @@ font-style = "SemiBold"
 font-style-bold = "ExtraBold"
 font-style-italic = "SemiBold Italic"
 font-style-bold-italic = "ExtraBold Italic"
+
+# Paint the GTK header bar with the theme colors, as the macOS titlebar does.
+window-theme = ghostty
+gtk-toolbar-style = flat
