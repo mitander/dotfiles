@@ -277,7 +277,7 @@ if arg[1] then
         assert(not package.loaded["nvim-tree"] and not package.loaded["nvim-tree.api"])
         assert(arg[2], "the installed-plugin lane needs the NvimTree path")
         vim.opt.rtp:prepend(arg[2])
-        require("nvim-tree").setup(tree_spec.opts)
+        tree_spec.config(tree_spec, tree_spec.opts)
         local tree = require("nvim-tree.api").tree
         local browser = require("mitander.file_browser")
         vim.cmd.cd(vim.fn.fnameescape(directory))
@@ -381,7 +381,20 @@ if arg[1] then
                 vim.api.nvim_win_call(vim.fn.bufwinid(tree_buffer), function()
                     node = tree.get_node_under_cursor()
                 end)
-                return node and node.name == "nested.txt"
+                local lines = vim.api.nvim_buf_get_lines(tree_buffer, 0, -1, false)
+                local marks =
+                    vim.api.nvim_buf_get_extmarks(tree_buffer, -1, 0, -1, { details = true })
+                local marked_rows = {}
+                for _, mark in ipairs(marks) do
+                    if mark[4].hl_group == "NvimTreeActiveFile" then
+                        marked_rows[mark[2] + 1] = true
+                    end
+                end
+                local rows = vim.tbl_keys(marked_rows)
+                return node
+                    and node.name == "nested.txt"
+                    and #rows == 1
+                    and lines[rows[1]]:find("nested.txt", 1, true)
             end),
             "open tree must follow the active file"
         )

@@ -36,7 +36,7 @@ if is_outline then
     vim.bo.buftype = "nofile"
     vim.bo.filetype = "Outline"
 elseif is_tree then
-    require("nvim-tree").setup(specs[2].opts)
+    specs[2].config(specs[2], specs[2].opts)
     browser.toggle_tree()
 elseif scenario == "oil-standalone" then
     require("oil").open(directory)

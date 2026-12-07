@@ -56,13 +56,63 @@ return {
                 desc = "Toggle project tree and reveal current file",
             },
         },
+        config = function(_, opts)
+            local api = require("nvim-tree.api")
+            vim.api.nvim_set_hl(0, "NvimTreeActiveFile", { default = true, link = "CursorLine" })
+            local active_file = api.Decorator:extend()
+            function active_file:new()
+                self.enabled = true
+                self.highlight_range = "all"
+                self.path = vim.t.tree_active_path
+            end
+            function active_file:highlight_group(node)
+                if self.path and (node.absolute_path == self.path or node.link_to == self.path) then
+                    return "NvimTreeActiveFile"
+                end
+            end
+
+            opts.renderer = {
+                decorators = {
+                    "Git",
+                    "Open",
+                    "Hidden",
+                    "Modified",
+                    "Bookmark",
+                    "Diagnostics",
+                    "Copied",
+                    "Cut",
+                    active_file,
+                },
+            }
+            require("nvim-tree").setup(opts)
+
+            local function follow()
+                local buf = vim.api.nvim_get_current_buf()
+                if vim.bo[buf].buftype ~= "" or vim.api.nvim_win_get_config(0).relative ~= "" then
+                    return
+                end
+                local path = vim.api.nvim_buf_get_name(buf)
+                if path == "" then
+                    return
+                end
+                vim.t.tree_active_path = vim.uv.fs_realpath(path) or path
+                if api.tree.is_visible() then
+                    -- Reveal the accepted buffer, not whatever a picker preview focuses later.
+                    api.tree.find_file({ buf = buf, update_root = true })
+                end
+            end
+            vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+                group = vim.api.nvim_create_augroup("ProjectTreeFollow", { clear = true }),
+                callback = follow,
+            })
+            follow()
+        end,
         opts = {
             -- Oil handles directory buffers. The tree is an on-demand visual map.
             disable_netrw = false,
             hijack_netrw = false,
             hijack_directories = { enable = false },
             view = { width = 34 },
-            update_focused_file = { enable = true },
             git = { enable = false },
             filesystem_watchers = { enable = false },
             on_attach = function(buffer)

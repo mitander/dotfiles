@@ -316,7 +316,7 @@ vim.api.nvim_create_autocmd({ "TermOpen" }, {
     end,
 })
 
--- Show the cursor line only in the focused window.
+-- Keep the tree's current file visible when focus returns to the editor.
 vim.api.nvim_create_autocmd({ "VimEnter", "WinEnter", "BufWinEnter" }, {
     group = group,
     callback = function()
@@ -327,7 +327,7 @@ vim.api.nvim_create_autocmd({ "VimEnter", "WinEnter", "BufWinEnter" }, {
 vim.api.nvim_create_autocmd("WinLeave", {
     group = group,
     callback = function()
-        vim.opt_local.cursorline = false
+        vim.opt_local.cursorline = vim.bo.filetype == "NvimTree"
     end,
 })
 
