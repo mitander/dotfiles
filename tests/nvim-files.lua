@@ -29,6 +29,7 @@ package.loaded["oil"] = nil
 -- Optional installed-plugin lane. Only disposable fixtures are created or removed.
 if arg[1] then
     vim.opt.rtp:prepend(root .. "/nvim/.config/nvim")
+    vim.opt.rtp:prepend(root .. "/themes/flume")
     vim.opt.rtp:prepend(arg[1])
     assert(arg[3], "the installed-plugin lane needs the lualine path")
     vim.opt.rtp:prepend(arg[3])

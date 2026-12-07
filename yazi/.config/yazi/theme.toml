@@ -22,7 +22,8 @@ unset_alt = { fg = "reset", bg = "reset" }
 parent = { fg = "reset", bg = "reset", reversed = false }
 current = { fg = "magenta", bg = "reset", reversed = true }
 preview = { underline = false }
-padding = { open = " ", close = " " }
+# Extend the highlight half a cell before the icon without shifting the filename.
+padding = { open = "▐", close = " " }
 
 [status]
 overall = { fg = "reset", bg = "reset" }
@@ -71,9 +72,6 @@ on = { fg = "cyan" }
 run = { fg = "magenta" }
 hovered = { fg = "magenta", bg = "reset", bold = false, reversed = true }
 footer = { fg = "reset", bg = "reset" }
-
-[icon]
-prepend_globs = [{ url = "*/", text = "", fg = "cyan" }]
 
 [filetype]
 rules = [

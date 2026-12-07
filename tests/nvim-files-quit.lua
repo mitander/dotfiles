@@ -1,6 +1,7 @@
 -- Subprocess fixture for nvim-files.lua. Successful automatic quit exits before the watchdog.
 local root, oil_path, tree_path, scenario = unpack(arg)
 vim.opt.rtp:prepend(root .. "/nvim/.config/nvim")
+vim.opt.rtp:prepend(root .. "/themes/flume")
 vim.opt.rtp:prepend(oil_path)
 vim.opt.rtp:prepend(tree_path)
 local specs = dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/files.lua")

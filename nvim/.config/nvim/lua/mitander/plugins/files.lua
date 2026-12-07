@@ -8,6 +8,7 @@ return {
             { "-", "<cmd>Oil<cr>", desc = "Edit parent directory" },
         },
         config = function(_, opts)
+            opts.columns = { { "icon", directory = require("mitander.icons").directory } }
             require("oil").setup(opts)
             require("mitander.file_browser").setup()
         end,
@@ -71,7 +72,18 @@ return {
                 end
             end
 
+            local icons = require("mitander.icons")
             opts.renderer = {
+                icons = {
+                    glyphs = {
+                        folder = {
+                            default = icons.directory,
+                            empty = icons.directory,
+                            open = icons.open_directory,
+                            empty_open = icons.open_directory,
+                        },
+                    },
+                },
                 decorators = {
                     "Git",
                     "Open",

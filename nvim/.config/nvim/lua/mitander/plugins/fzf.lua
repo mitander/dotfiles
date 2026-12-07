@@ -280,6 +280,7 @@ return {
 
     config = function(_, opts)
         local fzf_lua = require("fzf-lua")
+        opts.dir_icon = require("mitander.icons").directory
         fzf_lua.setup(opts)
 
         if vim.ui then

@@ -8,7 +8,9 @@ vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (root .. "/themes/flume"))
 vim.opt.runtimepath:append(plugins .. "/nvim-web-devicons")
 local provider = require("nvim-web-devicons")
 provider.setup({ variant = "dark" })
-require("mitander.icon_colors").setup(provider)
+local files = require("mitander.icons")
+files.apply_glyphs(provider)
+require("flume.devicons").setup(provider)
 local flume = require("flume")
 local schemas = { "dusk", "opal", "mira", "mesa" }
 local schema = vim.fn.index(schemas, vim.env.FLUME_SCHEMA or "opal") + 1
@@ -16,7 +18,16 @@ assert(schema > 0, "unknown FLUME_SCHEMA")
 local page = tonumber(vim.env.FLUME_ICON_PAGE) or 1
 local columns, rows = 4, 30
 local page_size = columns * rows
-local icons, records = provider.get_icons(), {}
+local function apply_palette()
+    flume.setup({ schema = schemas[schema], watch_sync = false, follow_sync = false, dev = false })
+end
+-- Preview the personal glyphs using the selected palette.
+apply_palette()
+local icons = provider.get_icons()
+local records = {
+    { name = "Folder", glyph = files.directory, highlight = "Directory" },
+    { name = "OpenFolder", glyph = files.open_directory, highlight = "Directory" },
+}
 local by_name = {}
 local keys = vim.tbl_keys(icons)
 table.sort(keys, function(a, b)
@@ -109,7 +120,6 @@ vim.wo.wrap = false
 vim.wo.cursorline = true
 
 local function render()
-    flume.setup({ schema = schemas[schema], watch_sync = false, follow_sync = false, dev = false })
     local lines = {
         string.format(
             " File icon audit | %s | %d identities | page %d/%d",
@@ -123,6 +133,8 @@ local function render()
     }
     local spans = {}
     local width = math.floor(vim.o.columns / columns)
+    -- Mark the actual cell above each icon, independently of its painted bounds.
+    lines[3] = (" █" .. string.rep(" ", width - 2)):rep(columns)
     for row = 1, rows do
         local line = ""
         for column = 1, columns do
@@ -170,6 +182,7 @@ for key, delta in pairs({ ["]"] = 1, ["["] = -1 }) do
 end
 vim.keymap.set("n", "<Tab>", function()
     schema = schema % #schemas + 1
+    apply_palette()
     render()
 end, { buffer = buffer })
 vim.keymap.set("n", "q", "<Cmd>quit<CR>", { buffer = buffer })

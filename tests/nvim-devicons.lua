@@ -1,9 +1,9 @@
--- Run with: scripts/check fzf
+-- Run with: scripts/check icons
 -- Requires installed plugins and the linked Flume checkout. No picker is opened.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 local plugins = vim.fn.stdpath("data") .. "/lazy"
 vim.opt.runtimepath:prepend(root .. "/nvim/.config/nvim")
-vim.opt.runtimepath:prepend(root .. "/themes/flume")
+vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (root .. "/themes/flume"))
 for _, plugin in ipairs({ "nvim-web-devicons", "fzf-lua", "oil.nvim" }) do
     assert(vim.fn.isdirectory(plugins .. "/" .. plugin) == 1, "install " .. plugin .. " separately")
     vim.opt.runtimepath:append(plugins .. "/" .. plugin)
@@ -22,25 +22,10 @@ local make_entry = require("fzf-lua.make_entry")
 local flume = require("flume")
 local oil_columns = require("oil.columns")
 local oil_constants = require("oil.constants")
-local expected_roles = {}
-for family, names in pairs(require("mitander.icon_families")) do
-    assert(vim.tbl_contains({
-        "neutral",
-        "red",
-        "copper",
-        "orange",
-        "yellow",
-        "green",
-        "cyan",
-        "blue",
-        "purple",
-        "pink",
-    }, family))
-    for _, name in ipairs(names) do
-        assert(not expected_roles[name], "duplicate catalog identity: " .. name)
-        expected_roles[name] = "icon_" .. family
-    end
-end
+assert(originals.toml.icon == "" and originals["package-lock.json"].icon == "")
+assert(originals.razor.icon == "󱦗" and originals.cshtml.icon == "󱦗")
+assert(originals[1].icon == "" and originals.rs.icon == "")
+local expected_roles = require("flume.devicon_roles")
 local identities = {}
 for _, icon in pairs(originals) do
     assert(expected_roles[icon.name], "review new icon identity: " .. tostring(icon.name))
@@ -53,17 +38,17 @@ end
 -- Independently chosen examples cover languages, aliases, tooling and asset families.
 local samples = {
     { file = "example.md", extension = "md", family = "icon_neutral", ansi = 253 },
-    { file = "example.yaml", extension = "yaml", family = "icon_red", ansi = 160 },
-    { file = "example.toml", extension = "toml", family = "icon_red", ansi = 124 },
+    { file = "example.yaml", extension = "yaml", family = "icon_neutral", ansi = 160 },
+    { file = "example.toml", extension = "toml", family = "icon_neutral", ansi = 124 },
     { file = "example.rs", extension = "rs", family = "icon_copper", ansi = 216 },
     { file = "example.rlib", extension = "rlib", family = "icon_copper" },
     { file = "example.py", extension = "py", family = "icon_blue", ansi = 214 },
     { file = "example.pyi", extension = "pyi", family = "icon_blue", ansi = 214 },
     { file = "example.pyw", extension = "pyw", family = "icon_blue", ansi = 39 },
     { file = "py.typed", extension = "typed", key = "py.typed", family = "icon_blue" },
-    { file = ".pylintrc", extension = "", key = ".pylintrc", family = "icon_blue" },
+    { file = ".pylintrc", extension = "", key = ".pylintrc", family = "icon_neutral" },
     { file = "example.js", extension = "js", family = "icon_yellow", ansi = 185 },
-    { file = "example.json", extension = "json", family = "icon_yellow", ansi = 185 },
+    { file = "example.json", extension = "json", family = "icon_neutral", ansi = 185 },
     { file = "example.fish", extension = "fish", family = "icon_green", ansi = 240 },
     { file = "example.go", extension = "go", family = "icon_cyan", ansi = 38 },
     { file = "example.lua", extension = "lua", family = "icon_purple", ansi = 74 },
@@ -75,7 +60,7 @@ local samples = {
     { file = "example.heic", extension = "heic", family = "icon_purple" },
     { file = "example.wgsl", extension = "wgsl", family = "icon_blue" },
     { file = "example.asmdef", extension = "asmdef", family = "icon_neutral" },
-    { file = "Taskfile.yml", extension = "yml", key = "taskfile.yml", family = "icon_green" },
+    { file = "Taskfile.yml", extension = "yml", key = "taskfile.yml", family = "icon_neutral" },
     { file = "example.gleam", extension = "gleam", family = "icon_pink", ansi = 219 },
     { file = "example.ts", extension = "ts", family = "icon_blue" },
     { file = "example.d.ts", extension = "d.ts", family = "icon_blue" },
@@ -109,7 +94,7 @@ local samples = {
         file = "svelte.config.js",
         extension = "js",
         key = "svelte.config.js",
-        family = "icon_orange",
+        family = "icon_neutral",
     },
     { file = "example.html", extension = "html", family = "icon_orange" },
     { file = "example.xml", extension = "xml", family = "icon_orange" },
@@ -280,34 +265,6 @@ assert(
     "syntax override changed Rust icons"
 )
 
--- Explicit identities must win even when upstream colors move to another hue.
--- This independent adapter instance also exercises default and unknown-format fallbacks.
-flume.setup({ schema = "opal", watch_sync = false, follow_sync = false, dev = false })
-local fixture_icons = {
-    [1] = { icon = "?", name = "Default", color = "#ff0000" },
-    py = { icon = "p", name = "Py", color = "#0000ff" },
-    python_alias = { icon = "p", name = "Py", color = "#ff0000" },
-    unknown = { icon = "u", name = "FutureFormat", color = "#00ff00" },
-}
-local fixture_provider = {
-    get_icons = function()
-        return fixture_icons
-    end,
-    set_icon = function(icons)
-        fixture_icons = icons
-    end,
-    set_default_icon = function(_, color)
-        assert(color == flume.colors.icon_neutral)
-    end,
-}
-local adapter = dofile(root .. "/nvim/.config/nvim/lua/mitander/icon_colors.lua")
-adapter.setup(fixture_provider)
-assert(fixture_icons.py.color == flume.colors.icon_blue, "upstream hue overrode Python policy")
-assert(fixture_icons.python_alias.color == fixture_icons.py.color, "aliases disagree")
-assert(
-    fixture_icons.unknown.color == flume.colors.icon_neutral,
-    "unreviewed formats must stay quiet"
-)
 print(
     "PASS: complete icon catalog, independent file families, contrast, Oil/fzf RGB, upstream cterm and switch caches"
 )

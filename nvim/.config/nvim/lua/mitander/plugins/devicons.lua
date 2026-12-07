@@ -5,6 +5,7 @@ return {
     config = function(_, opts)
         local provider = require("nvim-web-devicons")
         provider.setup(opts)
-        require("mitander.icon_colors").setup(provider)
+        require("mitander.icons").apply_glyphs(provider)
+        require("flume.devicons").setup(provider)
     end,
 }

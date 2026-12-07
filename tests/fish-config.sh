@@ -99,11 +99,13 @@ mkdir -p "$XDG_CONFIG_HOME/lazygit"
 : >"$TEST_ROOT/theme.yml"
 : >"$XDG_CONFIG_HOME/lazygit/diff.yml"
 ln -s "$TEST_ROOT/theme.yml" "$XDG_CONFIG_HOME/lazygit/flume.yml"
+# The launcher fills this personal map on first use, so its target can still be absent.
+ln -s "$TEST_ROOT/icon-cache" "$XDG_CONFIG_HOME/lazygit/icons.yml"
 "$FISH" --no-config -c 'set -l base "$XDG_CONFIG_HOME/lazygit/config.yml"
     set -gx LG_CONFIG_FILE "$base,$argv[1]"
     source "$DOTFILES_TEST_CONFIG"
     source "$DOTFILES_TEST_CONFIG"
-    test "$LG_CONFIG_FILE" = "$base,$argv[1],$XDG_CONFIG_HOME/lazygit/diff.yml"' -- "$TEST_ROOT/theme.yml"
+    test "$LG_CONFIG_FILE" = "$base,$argv[1],$XDG_CONFIG_HOME/lazygit/icons.yml,$XDG_CONFIG_HOME/lazygit/diff.yml"' -- "$TEST_ROOT/theme.yml"
 
 # Only explicit successful reload/apply refresh installed Flume fragments in this shell.
 mkdir -p "$XDG_CONFIG_HOME/fish/conf.d"

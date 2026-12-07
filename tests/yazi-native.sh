@@ -43,11 +43,30 @@ YAZI_BINARY=$(command -v yazi)
 export TEST_ROOT
 export HOME="$TEST_ROOT/home" XDG_CONFIG_HOME="$TEST_ROOT/config" XDG_CACHE_HOME="$TEST_ROOT/cache"
 export XDG_DATA_HOME="$TEST_ROOT/data" XDG_STATE_HOME="$TEST_ROOT/state"
-export YAZI_CONFIG_HOME="$XDG_CONFIG_HOME/yazi"
+# An explicit app config can live outside XDG_CONFIG_HOME, even on a cold launch.
+export YAZI_CONFIG_HOME="$TEST_ROOT/personal-yazi"
 mkdir -p "$HOME" "$TEST_ROOT/bin" "$YAZI_CONFIG_HOME" "$TEST_ROOT/one" "$TEST_ROOT/two" \
   "$TEST_ROOT/outside" "$TEST_ROOT/media" "$TEST_ROOT/directories/folder λ"
-cp "$ROOT/yazi/.config/yazi/"*.toml "$YAZI_CONFIG_HOME/"
-ln -s "$YAZI_BINARY" "$TEST_ROOT/bin/yazi"
+cp "$ROOT/yazi/.config/yazi/"{keymap,yazi}.toml "$YAZI_CONFIG_HOME/"
+ln -s "$ROOT/yazi/.config/yazi/theme.toml" "$YAZI_CONFIG_HOME/theme.toml"
+export FLUME_DATA_DIR="$TEST_ROOT/flume"
+mkdir -p "$FLUME_DATA_DIR/current"
+cp "${FLUME_RUNTIME:-$ROOT/themes/flume}/extras/palette/flume-opal.json" "$FLUME_DATA_DIR/current/palette.json"
+# Point DOTFILES_ICON_BIN at a built generation's home-path/bin to test its actual wrapper.
+# Otherwise exercise the hook with installed (possibly unwrapped) Yazi.
+if [[ -n ${DOTFILES_ICON_BIN:-} ]]; then
+  ln -s "$DOTFILES_ICON_BIN/yazi" "$TEST_ROOT/bin/yazi"
+else
+  export YAZI_BINARY ROOT
+  cat >"$TEST_ROOT/bin/yazi" <<'SH'
+#!/usr/bin/env bash
+set -eu
+source "$ROOT/home/file-icons/launch.sh"
+configure_file_icons yazi "$ROOT" nvim "$@"
+exec "$YAZI_BINARY" "$@"
+SH
+  chmod +x "$TEST_ROOT/bin/yazi"
+fi
 ln -s "$ROOT/scripts/myran-yazi" "$TEST_ROOT/bin/myran-yazi"
 cat >"$TEST_ROOT/bin/myran" <<'SH'
 #!/usr/bin/env bash
@@ -72,6 +91,7 @@ TOML
 # shellcheck disable=SC2016
 name='sp ace-λ;$(touch INJECTED)*.rs'
 printf 'fn main() {}\n' >"$TEST_ROOT/outside/$name"
+touch "$TEST_ROOT/outside/zz-settings.toml"
 printf '%%PDF-1.7\n' >"$TEST_ROOT/media/document.pdf"
 # Automation accounts may have nologin as their passwd shell. Never inherit it here.
 TMUX='' SHELL=/bin/sh tmux -L "$SOCKET" -f /dev/null new-session -d -s trial -x 180 -y 40 sleep 300
@@ -88,6 +108,9 @@ for project in one two; do
   start_browser "$project"
   tmux -L "$SOCKET" send-keys -t trial:files F2
   wait_for pane_contains "$name"
+  # A detached terminal has no emulator to answer Yazi's background query.
+  tmux -L "$SOCKET" send-keys -t trial:files -l $'\033]11;rgb:f7f7/f5f5/fafa\033\\'
+  wait_for pane_contains ' zz-settings.toml'
   assert_flat_chrome
   tmux -L "$SOCKET" send-keys -t trial:files Enter
   wait_for test -s "$TEST_ROOT/editor"

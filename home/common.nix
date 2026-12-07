@@ -22,6 +22,21 @@
       done
     '';
 
+  fileIcons = import ./file-icons {inherit pkgs;};
+  # Select a personal config snapshot before exec, without changing unrelated app configurations.
+  withFileIcons = pkg:
+    pkgs.symlinkJoin {
+      name = "${pkg.name}-file-icons";
+      paths = [pkg];
+      nativeBuildInputs = [pkgs.makeWrapper];
+      postBuild = ''
+        wrapProgram "$out/bin/${pkg.pname}" --run ${lib.escapeShellArg ''
+          source ${./file-icons/launch.sh}
+          DOTFILES_ICON_TEMPLATES=${fileIcons}/share/file-icons configure_file_icons ${pkg.pname} ${lib.escapeShellArg dotfilesDirectory} ${pkgs.neovim}/bin/nvim "$@" || exit $?
+        ''}
+      '';
+    };
+
   live = path: config.lib.file.mkOutOfStoreSymlink "${dotfilesDirectory}/${path}";
 
   # Nixpkgs builds Ghostty only for Linux. macOS uses the official app bundle.
@@ -48,7 +63,7 @@ in {
         tmux
         tree
         tokei
-        yazi
+        (withFileIcons yazi)
         python3
         zoxide
 
@@ -64,7 +79,7 @@ in {
         go
         gotools
         jq
-        lazygit
+        (withFileIcons lazygit)
         perl
         neovim
         tree-sitter
@@ -95,6 +110,7 @@ in {
         # Fonts
         jetbrainsMono
         maple-mono.truetype
+        fileIcons
 
         # Terminal
         ghostty
@@ -130,13 +146,16 @@ in {
       "dprint".source = live "dprint/.config/dprint";
       "fish/config.fish".source = live "fish/.config/fish/config.fish";
       "ghostty/config".source = live "ghostty/.config/ghostty/config";
+      "ghostty/file-icons".source = "${fileIcons}/share/ghostty/file-icons";
       "lazygit/config.yml".source = live "lazygit/.config/lazygit/config.yml";
       "lazygit/diff.yml".source = live "lazygit/.config/lazygit/diff.yml";
+      "lazygit/icons.yml".source = live "home/file-icons/lazygit.yml";
       "lazygit/flume.yml".source = live "themes/flume/extras/current/lazygit.yml";
       "lsd/config.yaml".source = live "lsd/.config/lsd/config.yaml";
       "nvim".source = live "nvim/.config/nvim";
       "yazi/yazi.toml".source = live "yazi/.config/yazi/yazi.toml";
       "yazi/keymap.toml".source = live "yazi/.config/yazi/keymap.toml";
+      "lsd/icons.yaml".source = "${fileIcons}/share/file-icons/icons.yaml";
       "yazi/theme.toml".source = live "yazi/.config/yazi/theme.toml";
       "stylua/.stylua.toml".source = live "stylua/.config/stylua/.stylua.toml";
     }

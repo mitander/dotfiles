@@ -5,6 +5,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1
 
 case "${1:-}" in
+icons | yazi)
+  file_icons=$(nix build --no-link --print-out-paths .#file-icons)
+  export DOTFILES_ICON_TEMPLATES="$file_icons/share/file-icons"
+  ;;
+esac
+
+case "${1:-}" in
 '')
   # Check source style and both Python platforms before behavior tests.
   sh scripts/format.sh check
@@ -34,8 +41,11 @@ yazi)
   # Exercise pinned Yazi with private tmux, config and recording application openers.
   bash tests/yazi-native.sh
   ;;
-fzf)
+icons)
+  bash tests/file-icon-maps.sh
   nvim --clean --headless -l tests/nvim-devicons.lua
+  ;;
+fzf)
   nvim --clean --headless -l tests/nvim-fzf.lua
   ;;
 nvim-startup)
@@ -80,7 +90,7 @@ trackers)
     PYTHON="$checkout/.venv/bin/python" "$checkout/scripts/check"
   ;;
 *)
-  printf 'Usage: scripts/check [myran|myran-editor|yazi|fzf|nvim-startup|rust|luals|files|preview|formatters|trackers]\n' >&2
+  printf 'Usage: scripts/check [myran|myran-editor|yazi|icons|fzf|nvim-startup|rust|luals|files|preview|formatters|trackers]\n' >&2
   exit 2
   ;;
 esac

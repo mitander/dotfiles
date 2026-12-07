@@ -96,6 +96,7 @@
     };
   in {
     homeConfigurations = homes;
+    packages = forAllSystems (system: {file-icons = import ./home/file-icons {pkgs = pkgsFor system;};});
 
     checks = forAllSystems (
       system: let

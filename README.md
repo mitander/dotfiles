@@ -26,6 +26,28 @@ Nix installs Ghostty on both platforms: the source build on Linux and the offici
 (`ghostty-bin`) on macOS. Upgrade it with `nix flake update nixpkgs`, then `dotfiles apply`. Remove
 any copy installed by apt, Homebrew or a downloaded `.dmg` first.
 
+Ghostty uses Maple Mono for text and **Flume File Icons** for the file and folder column. The font
+fits both [Nonicons](https://github.com/yamatsum/nonicons) and Nerd Fonts artwork inside the same
+cell. Neovim, Lazygit, Yazi and icon-enabled `lsd` keep their own colors and spacing. After
+`dotfiles apply`, open a new Ghostty window. `ghostty +show-face --string='A'` should report
+Maple Mono for `A` and Flume File Icons for Lua, settings and Nix.
+
+[Personal overrides](nvim/.config/nvim/lua/mitander/icons.lua) select only the glyphs that differ
+from `nvim-web-devicons`. `nix build .#file-icons` uses the revision in `lazy-lock.json` plus the
+[CLI filename aliases](home/file-icons/tool-maps.lua) to generate the font inventory and tool maps.
+When updating that plugin, update its Nix source hash in `home/file-icons/default.nix` too. The font
+build rejects missing or oversized artwork. Flume supplies colors, not glyphs. On launch the managed
+Lazygit and Yazi binaries resolve their generated maps against `current/palette.json` in Flume's
+data directory. Reopen the app after `:FlumeSync` to pick up a switch. Before the first sync they
+use Mesa, like Neovim. Each launch selects a config snapshot under
+`$XDG_CACHE_HOME/dotfiles/file-icons` (default: `~/.cache/dotfiles/file-icons`). Concurrent launches
+do not overwrite each other's maps. Private app configs bypass this setup.
+
+To inspect the whole column at your actual terminal size, run
+`nvim --clean -c 'luafile tests/nvim-devicons-preview.lua'` from this checkout. `]` advances through
+the catalog and `Tab` changes palette. The marked cell above each icon column shows its target
+width. Stroke weight and rasterization still vary by terminal.
+
 On Linux, the first `dotfiles apply` prints a `non-nixos-gpu-setup` command. Run it once with
 `sudo`. It links Nix's Mesa drivers into `/run/opengl-driver` on every boot. Home Manager prints it
 again when the drivers change. Log out and back in once so the desktop finds Ghostty's launcher.
@@ -74,6 +96,7 @@ After installing plugins and parsers, check their real integration separately:
 ```sh
 ./scripts/check nvim-startup  # activation, completion, textobjects, quickfix and review panels
 ./scripts/check files         # Oil/tree navigation and quit safeguards
+./scripts/check icons         # packaged tool maps and installed devicons consumers
 ./scripts/check fzf
 ./scripts/check preview
 ./scripts/check formatters

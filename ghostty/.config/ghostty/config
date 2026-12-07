@@ -24,7 +24,7 @@ copy-on-select = clipboard
 
 # Font and theme
 font-size = 16
-font-family = "JetBrains Mono"
+font-family = "Maple Mono"
 font-style = "Medium"
 font-style-bold = "Bold"
 font-style-italic = "Medium Italic"
@@ -32,6 +32,7 @@ font-style-bold-italic = "Bold Italic"
 adjust-cell-height = 13%
 adjust-cell-width = 7%
 font-thicken = true
+config-file = ?file-icons
 config-file = ?linux
 alpha-blending = linear-corrected
 theme = flume
