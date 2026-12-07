@@ -90,6 +90,33 @@ IFS= read -r pane_shell <"$TEST_ROOT/shell-env"
   fail 'default pane inherited a stale shell path'
 tmux -L "$SOCKET" kill-window -t "$shell_pane"
 
+# Exercise the release binding with real selections at both scroll positions.
+[[ "$(tmux -L "$SOCKET" show-option -gqv @yank_with_mouse)" == off ]] || fail 'tmux-yank overrides drag release'
+copy_pane="$(tmux -L "$SOCKET" new-window -P -F '#{pane_id}' 'seq 200; sleep 300')"
+for _attempt in {1..100}; do
+  [[ "$(tmux -L "$SOCKET" display-message -p -t "$copy_pane" '#{history_size}')" -gt 10 ]] && break
+  sleep 0.05
+done
+for position in 0 5; do
+  tmux -L "$SOCKET" copy-mode -t "$copy_pane"
+  if [[ "$position" != 0 ]]; then
+    tmux -L "$SOCKET" send-keys -X -N "$position" scroll-up
+  fi
+  tmux -L "$SOCKET" send-keys -X top-line
+  expected="$(tmux -L "$SOCKET" display-message -p '#{copy_cursor_line}')"
+  [[ "$expected" =~ ^[0-9]+$ ]] || fail 'missing numbered line under copy cursor'
+  tmux -L "$SOCKET" send-keys -X select-line
+  invoke_binding copy-mode-vi MouseDragEnd1Pane
+  [[ "$(tmux -L "$SOCKET" show-buffer)" == "$expected" ]] || fail 'drag release did not copy selected line'
+  mode="$(tmux -L "$SOCKET" display-message -p '#{pane_in_mode}:#{scroll_position}')"
+  if [[ "$position" == 0 ]]; then
+    [[ "$mode" == 0:* ]] || fail 'bottom drag left the pane frozen'
+  else
+    [[ "$mode" == "1:$position" ]] || fail 'drag release lost scrollback position'
+  fi
+done
+tmux -L "$SOCKET" kill-window -t "$copy_pane"
+
 # Myran configures the workspace bindings. Keep one delegation smoke check here.
 [[ "$(tmux -L "$SOCKET" show-option -gqv @continuum-restore)" == off ]] || fail 'continuum restore must not replay old processes'
 [[ "$(tmux -L "$SOCKET" show-option -gwv copy-mode-line-numbers)" == off ]] ||

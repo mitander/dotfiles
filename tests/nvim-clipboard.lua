@@ -61,6 +61,31 @@ local function check()
     assert(vim.fn.getreg("0") == "alpha\n", "named yank replaced the native yank register")
     assert(vim.fn.getreg("1") == "beta\n", "native delete history was lost")
 
+    buffer({ "drag this text" })
+    vim.opt.number = true
+    vim.cmd.redraw()
+    local start = vim.fn.screenpos(0, 1, 6)
+    local function mouse(action, offset)
+        vim.api.nvim_input_mouse("left", action, "", 0, start.row - 1, start.col - 1 + offset)
+        vim.api.nvim_feedkeys(vim.fn.getcharstr(), "mx!", false)
+    end
+    local notices = {}
+    local notify = vim.notify
+    vim.notify = function(message)
+        table.insert(notices, message)
+    end
+    mouse("press", -3)
+    mouse("release", -3)
+    assert(clipboard() == "beta\n", "plain click replaced the clipboard")
+    assert(#notices == 0, "plain click reported a copy")
+    mouse("press", 0)
+    mouse("drag", 3)
+    mouse("release", 3)
+    vim.notify = notify
+    assert(vim.deep_equal(notices, { "Copied" }), "drag release did not report one copy")
+    assert(clipboard() == "this", "drag release did not copy the selected buffer text")
+    assert(vim.fn.mode() == "n", "drag release left a visual selection")
+
     -- External tmux copies affect ordinary paste, not numbered/named history.
     command({ tmux_binary, "-L", socket, "load-buffer", "-" }, "outside")
     buffer({ "here" })

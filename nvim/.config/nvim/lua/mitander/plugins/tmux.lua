@@ -112,6 +112,9 @@ return {
             cache_enabled = 0,
         }
         vim.opt.clipboard:append("unnamedplus")
+        vim.keymap.set("x", "<LeftRelease>", "<LeftRelease>y<Cmd>lua vim.notify('Copied')<CR>", {
+            desc = "Copy mouse selection",
+        })
     end,
     keys = {
         {

@@ -146,9 +146,8 @@ return {
                         "force",
                         require("fidget.notification").default_config,
                         {
-                            name = "notify",
-                            icon = "•",
-                            icon_style = "DiagnosticInfo",
+                            name = false,
+                            icon = false,
                             debug_annote = "",
                             info_annote = "",
                             warn_annote = "",
