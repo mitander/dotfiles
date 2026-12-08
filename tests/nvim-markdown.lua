@@ -2,6 +2,8 @@
 -- Native: append the prepared nvim/site directory containing Markdown parsers.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 vim.opt.rtp:prepend(root .. "/nvim/.config/nvim")
+vim.opt.rtp:append(root .. "/nvim/.config/nvim/after")
+vim.cmd("filetype plugin on")
 if arg[1] then
     assert(
         vim.fn.filereadable(arg[1] .. "/parser/markdown.so") == 1,
@@ -9,8 +11,6 @@ if arg[1] then
     )
     vim.opt.rtp:prepend(arg[1])
 end
-local markdown = require("mitander.markdown")
-local namespace = vim.api.nvim_get_namespaces().mitander_markdown
 local colors = {
     syntax_property = "#cc8796",
     syntax_function = "#73a6b6",
@@ -27,7 +27,6 @@ package.loaded.flume = {
     end,
     colors = colors,
 }
-markdown.setup()
 local buf = vim.api.nvim_get_current_buf()
 local lines = {
     "# Heading",
@@ -60,6 +59,18 @@ local lines = {
 }
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 vim.bo[buf].filetype = "markdown"
+local markdown = require("mitander.markdown")
+local namespace = vim.api.nvim_get_namespaces().mitander_markdown
+vim.cmd("new")
+assert(vim.fn.exists(":MarkdownToggle") == 0)
+assert(vim.fn.maparg("<leader>vm", "n") == "")
+vim.bo.filetype = "markdown"
+assert(vim.fn.maparg("<leader>vm", "n", false, true).buffer == 1)
+vim.bo.filetype = "text"
+assert(vim.fn.exists(":MarkdownToggle") == 0)
+assert(vim.fn.maparg("<leader>vm", "n") == "")
+vim.cmd.close()
+assert(vim.fn.exists(":MarkdownToggle") == 2)
 vim.wo.conceallevel = 2
 vim.api.nvim_exec_autocmds("BufWinEnter", { buffer = buf })
 assert(vim.wo.conceallevel == 0, "native queries must not conceal fences or links")

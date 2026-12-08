@@ -142,44 +142,52 @@ function M.refresh(buf)
     end
 end
 
-function M.setup()
-    highlights()
-    local group = vim.api.nvim_create_augroup("mitander_markdown", { clear = true })
-    vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = highlights })
-    vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
-        group = group,
-        callback = function(args)
-            if vim.bo[args.buf].filetype == "markdown" then
-                -- Native Treesitter queries also conceal code fences and URLs.
-                -- Disable that in every window showing Markdown, not just at startup.
-                for _, win in ipairs(vim.fn.win_findbuf(args.buf)) do
-                    vim.wo[win].conceallevel = 0
-                end
-                M.refresh(args.buf)
-            end
-        end,
-    })
+local group = vim.api.nvim_create_augroup("mitander_markdown", { clear = true })
+highlights()
+vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = highlights })
+
+function M.attach(buf)
+    local function show_source()
+        -- Native Treesitter queries also conceal code fences and URLs.
+        for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+            vim.wo[win].conceallevel = 0
+        end
+        M.refresh(buf)
+    end
+    show_source()
+    vim.api.nvim_create_autocmd(
+        "BufWinEnter",
+        { group = group, buffer = buf, callback = show_source }
+    )
     vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
         group = group,
-        callback = function(args)
-            if vim.bo[args.buf].filetype == "markdown" then
-                M.refresh(args.buf)
-            end
+        buffer = buf,
+        callback = function()
+            M.refresh(buf)
         end,
     })
-    vim.api.nvim_create_user_command("MarkdownToggle", function()
-        local buf = vim.api.nvim_get_current_buf()
-        if vim.bo[buf].filetype == "markdown" then
-            vim.b[buf].markdown_styling = vim.b[buf].markdown_styling == false
-            M.refresh(buf)
-        end
+    vim.api.nvim_buf_create_user_command(buf, "MarkdownToggle", function()
+        vim.b[buf].markdown_styling = vim.b[buf].markdown_styling == false
+        M.refresh(buf)
     end, { desc = "Toggle Markdown callout styling (keep syntax highlighting)" })
     vim.keymap.set(
         "n",
         "<leader>vm",
         "<cmd>MarkdownToggle<cr>",
-        { desc = "Toggle Markdown callout styling" }
+        { buffer = buf, desc = "Toggle Markdown callout styling" }
     )
+end
+
+function M.detach(buf)
+    vim.api.nvim_clear_autocmds({ group = group, buffer = buf })
+    vim.keymap.del("n", "<leader>vm", { buffer = buf })
+    vim.api.nvim_buf_del_user_command(buf, "MarkdownToggle")
+    vim.api.nvim_buf_clear_namespace(buf, namespace, 0, -1)
+    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+        vim.api.nvim_win_call(win, function()
+            vim.cmd("setlocal conceallevel<")
+        end)
+    end
 end
 
 return M
