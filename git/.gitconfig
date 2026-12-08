@@ -1,6 +1,7 @@
 # Refuse guessed identities when machine-local settings are missing.
 [user]
 	useConfigOnly = true
+	email = 44370681+mitander@users.noreply.github.com
 
 [core]
 	editor = nvim
