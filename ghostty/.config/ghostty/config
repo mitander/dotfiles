@@ -29,6 +29,7 @@ font-style = "Medium"
 font-style-bold = "Bold"
 font-style-italic = "Medium Italic"
 font-style-bold-italic = "Bold Italic"
+font-feature = ss06, cv31, cv32, cv33, cv34, cv35, cv36, cv37
 adjust-cell-height = 13%
 adjust-cell-width = 7%
 font-thicken = true
