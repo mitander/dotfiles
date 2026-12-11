@@ -1,8 +1,9 @@
-local dotfiles = vim.env.DOTFILES_DIR or vim.fn.expand("~/dotfiles")
+-- Home Manager sets this on hosts that develop Flume. Lazy keeps no lock entry for a local checkout.
+local checkout = vim.env.FLUME_RUNTIME
 
 return {
-    dir = dotfiles .. "/themes/flume",
-    name = "flume.nvim",
+    "mitander/flume.nvim",
+    dir = checkout,
     lazy = false,
     priority = 1000,
     config = function()
@@ -10,7 +11,7 @@ return {
             -- Use mesa until the first :FlumeSync.
             schema = "mesa",
             follow_sync = true,
-            dev = true,
+            dev = checkout ~= nil,
             transparent = false,
         })
     end,

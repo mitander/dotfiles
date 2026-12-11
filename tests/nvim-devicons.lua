@@ -1,9 +1,9 @@
 -- Run with: scripts/check icons
--- Requires installed plugins and the linked Flume checkout. No picker is opened.
+-- Requires installed plugins and Flume. No picker is opened.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 local plugins = vim.fn.stdpath("data") .. "/lazy"
 vim.opt.runtimepath:prepend(root .. "/nvim/.config/nvim")
-vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (root .. "/themes/flume"))
+vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (plugins .. "/flume.nvim"))
 for _, plugin in ipairs({ "nvim-web-devicons", "fzf-lua", "oil.nvim" }) do
     assert(vim.fn.isdirectory(plugins .. "/" .. plugin) == 1, "install " .. plugin .. " separately")
     vim.opt.runtimepath:append(plugins .. "/" .. plugin)

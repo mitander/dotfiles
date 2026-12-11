@@ -44,6 +44,17 @@
 
   live = path: config.lib.file.mkOutOfStoreSymlink "${dotfilesDirectory}/${path}";
 
+  # The macOS host develops Flume from a checkout. Other hosts use Neovim's Lazy install.
+  flumeCheckout =
+    if isDarwin
+    then "${config.home.homeDirectory}/c/p/flume.nvim"
+    else null;
+  flumeDirectory =
+    if flumeCheckout != null
+    then flumeCheckout
+    else "${config.xdg.dataHome}/nvim/lazy/flume.nvim";
+  flume = path: config.lib.file.mkOutOfStoreSymlink "${flumeDirectory}/${path}";
+
   # Nixpkgs builds Ghostty only for Linux. macOS uses the official app bundle.
   ghostty =
     if isDarwin
@@ -173,7 +184,7 @@ in {
   xdg.configFile =
     {
       ".lldbinit".source = live "lldb/.config/.lldbinit";
-      "bronson/flume".source = live "themes/flume/extras";
+      "bronson/flume".source = flume "extras";
       "dprint".source = live "dprint/.config/dprint";
       "fish/config.fish".source = live "fish/.config/fish/config.fish";
       "ghostty/config".source = live "ghostty/.config/ghostty/config";
@@ -181,7 +192,7 @@ in {
       "lazygit/config.yml".source = live "lazygit/.config/lazygit/config.yml";
       "lazygit/diff.yml".source = live "lazygit/.config/lazygit/diff.yml";
       "lazygit/icons.yml".source = live "home/file-icons/lazygit.yml";
-      "lazygit/flume.yml".source = live "themes/flume/extras/current/lazygit.yml";
+      "lazygit/flume.yml".source = flume "extras/current/lazygit.yml";
       "lsd/config.yaml".source = live "lsd/.config/lsd/config.yaml";
       "myran/config.toml".source = live "myran/.config/myran/config.toml";
       "nvim".source = live "nvim/.config/nvim";
@@ -190,6 +201,12 @@ in {
       "lsd/icons.yaml".source = "${fileIcons}/share/file-icons/icons.yaml";
       "yazi/theme.toml".source = live "yazi/.config/yazi/theme.toml";
       "stylua/.stylua.toml".source = live "stylua/.config/stylua/.stylua.toml";
+    }
+    // lib.optionalAttrs (flumeCheckout != null) {
+      # Neovim, ltui and the checks find the checkout through this variable.
+      "fish/conf.d/flume.fish".text = ''
+        set -gx FLUME_RUNTIME ${lib.escapeShellArg flumeCheckout}
+      '';
     }
     // lib.optionalAttrs isLinux {
       "ghostty/linux".source = live "ghostty/.config/ghostty/linux";

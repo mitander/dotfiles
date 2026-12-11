@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-flume=${FLUME_RUNTIME:-$root/themes/flume}
+flume=${FLUME_RUNTIME:-${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy/flume.nvim}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache"

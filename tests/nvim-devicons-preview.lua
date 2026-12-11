@@ -4,7 +4,7 @@
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 local plugins = vim.env.FLUME_ICON_PLUGINS or (vim.fn.stdpath("data") .. "/lazy")
 vim.opt.runtimepath:prepend(root .. "/nvim/.config/nvim")
-vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (root .. "/themes/flume"))
+vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (vim.fn.stdpath("data") .. "/lazy/flume.nvim"))
 vim.opt.runtimepath:append(plugins .. "/nvim-web-devicons")
 local provider = require("nvim-web-devicons")
 provider.setup({ variant = "dark" })

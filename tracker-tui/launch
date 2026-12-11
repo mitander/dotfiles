@@ -9,8 +9,8 @@ if [[ ! -x "$checkout/.venv/bin/ltui" ]]; then
   exit 1
 fi
 
-# Use linked theme exports while preserving explicit caller overrides.
-flume="${DOTFILES_DIR:-$HOME/dotfiles}/themes/flume"
+# Use Flume's theme exports while preserving explicit caller overrides.
+flume="${FLUME_RUNTIME:-${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy/flume.nvim}"
 export FLUME_TRACKER_THEME_DIR="${FLUME_TRACKER_THEME_DIR:-$flume/extras/palette}"
 export FLUME_SCHEMA_FILE="${FLUME_SCHEMA_FILE:-$flume/extras/current/schema}"
 export TRACKER_SCOPE="${TRACKER_SCOPE:-dev}"

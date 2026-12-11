@@ -29,6 +29,8 @@ pane_at_directory() { [[ $(tmux -L "$SOCKET" capture-pane -p -t trial:files -S 0
 YAZI_BINARY=$(command -v yazi)
 # Report the exercised build. The flake owns the pin, while this test checks behavior.
 "$YAZI_BINARY" --version
+# Resolve the installed Flume before HOME and XDG move into the fixture.
+flume_runtime=${FLUME_RUNTIME:-${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy/flume.nvim}
 export TEST_ROOT
 export HOME="$TEST_ROOT/home" XDG_CONFIG_HOME="$TEST_ROOT/config" XDG_CACHE_HOME="$TEST_ROOT/cache"
 export XDG_DATA_HOME="$TEST_ROOT/data" XDG_STATE_HOME="$TEST_ROOT/state"
@@ -40,7 +42,7 @@ cp "$ROOT/yazi/.config/yazi/"{keymap,yazi}.toml "$YAZI_CONFIG_HOME/"
 ln -s "$ROOT/yazi/.config/yazi/theme.toml" "$YAZI_CONFIG_HOME/theme.toml"
 export FLUME_DATA_DIR="$TEST_ROOT/flume"
 mkdir -p "$FLUME_DATA_DIR/current"
-cp "${FLUME_RUNTIME:-$ROOT/themes/flume}/extras/palette/flume-opal.json" "$FLUME_DATA_DIR/current/palette.json"
+cp "$flume_runtime/extras/palette/flume-opal.json" "$FLUME_DATA_DIR/current/palette.json"
 # Point DOTFILES_ICON_BIN at a built generation's home-path/bin to test its actual wrapper.
 # Otherwise exercise the hook with installed (possibly unwrapped) Yazi.
 if [[ -n ${DOTFILES_ICON_BIN:-} ]]; then

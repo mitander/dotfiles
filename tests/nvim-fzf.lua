@@ -5,7 +5,7 @@ assert(vim.fn.filereadable(plugins .. "/lazy.nvim/lua/lazy/init.lua") == 1, "ins
 package.loaded.lazy = { setup = function() end }
 vim.opt.runtimepath:prepend(root .. "/nvim/.config/nvim")
 vim.env.TMUX, vim.env.TMUX_PANE = nil, nil
-vim.opt.runtimepath:prepend(root .. "/themes/flume")
+vim.opt.runtimepath:prepend(vim.env.FLUME_RUNTIME or (plugins .. "/flume.nvim"))
 dofile(root .. "/nvim/.config/nvim/init.lua")
 vim.opt.runtimepath:append(plugins .. "/fzf-lua")
 local spec = dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/fzf.lua")

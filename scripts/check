@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1
+# Lazy's install, unless the host points FLUME_RUNTIME at a checkout. Only plugin lanes use it.
+flume_runtime="${FLUME_RUNTIME:-${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy/flume.nvim}"
 
 case "${1:-}" in
 icons | yazi)
@@ -72,7 +74,7 @@ trackers)
   # Run the editable checkout's checks in its own Python environment.
   checkout="${LTUI_CHECKOUT:-$HOME/c/p/ltui}"
   "$checkout/.venv/bin/python" tests/tracker-editable.py "$checkout"
-  FLUME_RUNTIME="${DOTFILES_DIR:-$HOME/dotfiles}/themes/flume" \
+  FLUME_RUNTIME="$flume_runtime" \
     PYTHON="$checkout/.venv/bin/python" "$checkout/scripts/check"
   ;;
 *)

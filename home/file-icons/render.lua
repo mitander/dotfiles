@@ -1,7 +1,5 @@
 -- Print an immutable config path for this launch. Never write into Flume's published set.
-local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
-local root = here .. "/../.."
-local flume = vim.env.FLUME_RUNTIME or (root .. "/themes/flume")
+local flume = vim.env.FLUME_RUNTIME or (vim.fn.stdpath("data") .. "/lazy/flume.nvim")
 vim.opt.rtp:prepend(flume)
 local uv = vim.uv
 local current = require("flume.state").get_current()

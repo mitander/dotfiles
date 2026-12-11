@@ -12,7 +12,6 @@ the files in `~/dotfiles`.
 
 ```sh
 mkdir -p ~/c/p
-git clone https://github.com/mitander/flume.nvim.git ~/c/p/flume.nvim
 git clone --branch flume-personal https://github.com/mitander/ltui.git ~/c/p/ltui
 git clone https://github.com/mitander/dotfiles.git ~/dotfiles
 
@@ -28,3 +27,8 @@ GPU drivers. Log out and back in to see Ghostty in your app launcher.
 
 The first time you open Neovim, wait for Lazy to install the plugins. Then run
 `:TSInstallConfigured`, `:FlumeSync` and `:FlumeInstallExtras` in that order.
+
+Lazy installs flume.nvim from the commit in `lazy-lock.json`. On macOS, Home Manager points
+`FLUME_RUNTIME` at a checkout in `~/c/p/flume.nvim` instead, so clone it there before `apply`. Lazy
+keeps no lock entry for a local checkout, so don't commit a lockfile from macOS that drops
+flume.nvim.
