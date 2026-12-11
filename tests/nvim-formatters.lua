@@ -27,7 +27,24 @@ local ok, err = xpcall(function()
     vim.fn.writefile({ "{}" }, docs .. "/.dprint.jsonc")
     assert(formatter.cwd(nil, context) == docs)
     assert(formatter.command(nil, context) == "node_modules/.bin/dprint")
+    vim.fn.delete(docs .. "/.dprint.jsonc")
+
+    -- A Biome repository never falls back to the dprint defaults, unless a nearer dprint config
+    -- claims the directory.
+    vim.fn.delete(project .. "/dprint.json")
+    assert(formatter.condition(nil, context), "unconfigured projects use the dprint defaults")
+    vim.fn.writefile({ "{}" }, project .. "/biome.json")
+    assert(not formatter.condition(nil, context), "dprint must not restyle a Biome repository")
+    vim.fn.writefile({ "{}" }, docs .. "/dprint.json")
+    assert(formatter.condition(nil, context))
+
+    local by_ft = spec.opts.formatters_by_ft
+    local biome_first = { "biome", "prettierd", "dprint", stop_after_first = true }
+    assert(vim.deep_equal(by_ft.typescriptreact, biome_first))
+    assert(by_ft.markdown[1] == "prettierd", "Biome must not receive languages it cannot format")
+    assert(spec.opts.formatters.biome.require_cwd, "Biome runs only where it is configured")
+    assert(by_ft.cs.lsp_format == "prefer", "C# formats through the LSP and .editorconfig")
 end, debug.traceback)
 vim.fn.delete(project, "rf")
 assert(ok, err)
-print("PASS: nested projects do not borrow a parent formatter")
+print("PASS: nested projects and Biome repositories keep their own formatter")

@@ -32,3 +32,6 @@ Lazy installs flume.nvim from the commit in `lazy-lock.json`. On macOS, Home Man
 `FLUME_RUNTIME` at a checkout in `~/c/p/flume.nvim` instead, so clone it there before `apply`. Lazy
 keeps no lock entry for a local checkout, so don't commit a lockfile from macOS that drops
 flume.nvim.
+
+Projects pin their Node, pnpm and other tool versions in `.tool-versions` or `mise.toml`. Run
+`mise install` in a new checkout. Entering a directory never downloads anything.

@@ -9,6 +9,11 @@ vim.lsp.config.oxlint = {
         config.initialized = true
     end,
 }
+vim.lsp.config.biome = {
+    root_dir = function(bufnr, on_dir)
+        on_dir(vim.fs.root(bufnr, { "biome.json" }))
+    end,
+}
 vim.lsp.enable = function() end
 spec.config(nil, spec.opts)
 local oxlint = vim.lsp.config.oxlint
@@ -33,6 +38,42 @@ end, debug.traceback)
 vim.fn.delete(dir, "rf")
 assert(ok, err)
 print("PASS: oxlint project detection and upstream initialization")
+
+-- Biome starts only once the repository's pinned binary is installed.
+local biome = vim.lsp.config.biome
+dir = vim.fn.tempname()
+ok, err = xpcall(function()
+    vim.fn.mkdir(dir .. "/src", "p")
+    vim.fn.writefile({ "{}" }, dir .. "/biome.json")
+    dir = assert(vim.uv.fs_realpath(dir))
+    local buf = vim.fn.bufadd(dir .. "/src/a.tsx")
+    biome.root_dir(buf, function()
+        error("Biome started before `pnpm install`")
+    end)
+
+    local biome_bin = dir .. "/node_modules/.bin/biome"
+    vim.fn.mkdir(vim.fs.dirname(biome_bin), "p")
+    vim.fn.writefile({ "#!/bin/sh" }, biome_bin)
+    vim.fn.setfperm(biome_bin, "rwxr-xr-x")
+    local found
+    biome.root_dir(buf, function(path)
+        found = path
+    end)
+    assert(found == dir)
+end, debug.traceback)
+vim.fn.delete(dir, "rf")
+assert(ok, err)
+
+assert(vim.tbl_contains(spec.ft, "cs"), "C# must trigger LSP loading")
+local roslyn = vim.lsp.config.roslyn_ls
+local analysis = roslyn.settings["csharp|background_analysis"]
+assert(
+    analysis.dotnet_analyzer_diagnostics_scope == "openFiles"
+        and analysis.dotnet_compiler_diagnostics_scope == "openFiles",
+    "Roslyn must not analyze the whole solution in the background"
+)
+assert(roslyn.cmd_env.DOTNET_gcServer == "0", "Roslyn must use the workstation GC")
+print("PASS: Biome waits for its pinned binary and Roslyn diagnoses open files")
 
 local buf = vim.api.nvim_get_current_buf()
 vim.api.nvim_exec_autocmds("LspAttach", { group = "LspSetup", buf = buf })

@@ -14,6 +14,7 @@ local languages = {
     "c_sharp",
     "javascript",
     "typescript",
+    "tsx",
     "json",
     "toml",
     "yaml",

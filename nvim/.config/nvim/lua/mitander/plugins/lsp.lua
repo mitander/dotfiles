@@ -29,6 +29,7 @@ return {
         "astro",
         "c",
         "cpp",
+        "cs",
         "cuda",
         "gleam",
         "go",
@@ -72,10 +73,24 @@ return {
             marksman = {},
             clangd = {},
             pyright = {},
+            roslyn_ls = {
+                settings = {
+                    -- lspconfig analyzes the whole solution in the background, which keeps a
+                    -- large solution's CPU busy. Diagnose open files, like VS Code.
+                    ["csharp|background_analysis"] = {
+                        dotnet_analyzer_diagnostics_scope = "openFiles",
+                        dotnet_compiler_diagnostics_scope = "openFiles",
+                    },
+                },
+                -- Roslyn ships with server GC: a heap and collector thread per core. The
+                -- workstation GC suits an editor process and needs far less memory.
+                cmd_env = { DOTNET_gcServer = "0" },
+            },
             ruff = {},
             ts_ls = {},
             eslint = {},
             oxlint = {},
+            biome = {},
             zls = {
                 cmd = { zls_bin },
                 root_dir = zls_root_dir,
@@ -216,6 +231,18 @@ return {
                 end
             end
             oxlint_before_init(params, config)
+        end
+
+        -- Biome runs only as the repository's pinned version. Before `pnpm install`, a PATH fallback
+        -- would either be missing or lint with different rules.
+        local biome_root_dir = assert(vim.lsp.config.biome.root_dir)
+        opts.servers.biome.root_dir = function(bufnr, on_dir)
+            biome_root_dir(bufnr, function(root)
+                local pinned = root and vim.fs.joinpath(root, "node_modules/.bin/biome")
+                if pinned and vim.fn.executable(pinned) == 1 then
+                    on_dir(root)
+                end
+            end)
         end
 
         for server, server_opts in pairs(opts.servers) do

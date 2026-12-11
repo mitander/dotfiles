@@ -1,0 +1,11 @@
+# Projects pin their tools in .tool-versions or mise.toml. Entering a directory only selects
+# versions. `mise install` downloads them, so a checkout never fetches binaries by itself.
+[settings]
+auto_install = false
+exec_auto_install = false
+not_found_auto_install = false
+task.run_auto_install = false
+# Report pinned tools that are not installed yet instead of silently falling back to PATH.
+status.missing_tools = "always"
+# Nix owns mise upgrades.
+disable_update_warning = true

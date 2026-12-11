@@ -92,12 +92,15 @@ in {
         clang-tools
         curl
         delta
+        dotnet-sdk_10
         gh
         git
         go
         gotools
         jq
         (withFileIcons lazygit)
+        mise
+        netcoredbg
         perl
         neovim
         tree-sitter
@@ -109,6 +112,7 @@ in {
         gopls
         lua-language-server
         marksman
+        roslyn-ls
         typescript-language-server
         vscode-langservers-extracted
 
@@ -194,6 +198,7 @@ in {
       "lazygit/icons.yml".source = live "home/file-icons/lazygit.yml";
       "lazygit/flume.yml".source = flume "extras/current/lazygit.yml";
       "lsd/config.yaml".source = live "lsd/.config/lsd/config.yaml";
+      "mise/config.toml".source = live "mise/.config/mise/config.toml";
       "myran/config.toml".source = live "myran/.config/myran/config.toml";
       "nvim".source = live "nvim/.config/nvim";
       "yazi/yazi.toml".source = live "yazi/.config/yazi/yazi.toml";

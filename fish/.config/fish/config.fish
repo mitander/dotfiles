@@ -179,12 +179,12 @@ alias ge "git commit --amend --no-edit"
 alias gx "git commit --no-verify"
 
 # docker
-alias dc docker-compose
-alias dcd "docker-compose down"
-alias dcu "docker-compose up"
+alias dc "docker compose"
+alias dcd "docker compose down"
+alias dcu "docker compose up"
 alias dl "docker logs"
 alias dps "docker ps"
-alias dpp "docker-compose pull --parallel"
+alias dpp "docker compose pull"
 
 # keyboard repeat
 if status is-interactive; and test -n "$DISPLAY"; and command -q xset; and test (uname) = Linux
@@ -294,6 +294,8 @@ set -gx PAGER "less -RF"
 set -gx MANPAGER "$PAGER"
 set -gx MANWIDTH 999
 set -gx KEYTIMEOUT 1
+# MSBuild otherwise keeps a worker per core alive for minutes after every build.
+set -gx MSBUILDDISABLENODEREUSE 1
 
 # man pages
 set -gx LESS_TERMCAP_mb (printf "\e[1;34m")
@@ -345,6 +347,8 @@ end
 
 command -q atuin; and atuin init fish --disable-up-arrow | source
 command -q zoxide; and zoxide init fish | source
+# Select each project's pinned tools from .tool-versions or mise.toml. Installs stay explicit.
+command -q mise; and mise activate fish | source
 
 # bind last so plugins don't override tab
 for key in tab ctrl-i
