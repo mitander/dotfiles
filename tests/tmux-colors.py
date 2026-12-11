@@ -176,7 +176,8 @@ def check(socket: str, colors: dict[str, str]) -> None:
             tmux(socket, "refresh-client")
             output = read_frame(master)
             assert_ink(output, "zoom", colors["on_accent"], colors["yellow"])
-            assert_ink(output, "0/0", colors["muted"], colors["bg"])
+            assert_ink(output, "0/0  ────", colors["muted"], colors["bg"])
+            assert_ink(output, "◆", colors["accent"], colors["bg"])
             tmux(socket, "send-keys", "-X", "-t", session + ":0", "cancel")
             tmux(socket, "resize-pane", "-Z", "-t", session + ":0")
         finally:

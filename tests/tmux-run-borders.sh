@@ -50,10 +50,8 @@ assert_palette_chrome() {
     fail 'active tab uses action ink on a quiet surface'
   [[ "$(tmux_test show-option -gv @flume_copy_position)" == "#[fg=$muted]#[bg=$background]"* ]] ||
     fail 'scroll position uses quiet unfilled text'
-  [[ "$(tmux_test show-option -gv 'status-format[0]')" == *"#[norange bg=$background] " ]] ||
-    fail 'status row reserves a canvas-colored rightmost scrollbar gutter'
-  [[ "$(tmux_test show-option -gv pane-scrollbars-position)" == right ]] ||
-    fail 'scrollbar stays in the rightmost gutter'
+  [[ "$(tmux_test show-option -gv pane-scrollbars)" == off ]] ||
+    fail 'position indicator must not overlay pane content'
   [[ "$(tmux_test show-option -gv status-right)" == *"#[fg=$on_accent] #[bg=$warning]"* ]] ||
     fail 'zoom badge uses filled-accent text'
   [[ "$(tmux_test show-option -gv pane-active-border-style)" == *",$accent,$background},bg=$background" ]] ||
@@ -126,7 +124,7 @@ assert_picker_border() {
 # Scroll positions belong to a pane border only while that row is visible.
 assert_format() {
   local pane="$1" option="$2" expected="$3" actual
-  actual="$(tmux_test display-message -p -t "$pane" "#{E:$option}")"
+  actual="$(tmux_test display-message -p -t "$pane" "#{E:$option}" | sed 's/#\[[^]]*\]//g')"
   if [[ -z "$expected" ]]; then
     [[ -z "$actual" ]] || fail "$option should be empty, got '$actual'"
   else
@@ -140,15 +138,16 @@ test_copy_positions() {
     pane="$(tmux_test new-window -P -F '#{pane_id}' -t proof: -n copy-position 'sleep 300')"
     assert_format "$pane" status-right ''
     tmux_test copy-mode -t "$pane"
-    assert_format "$pane" status-right '≡ 0/0'
+    assert_format "$pane" status-right '0/0  ────◆'
 
     sibling="$(tmux_test split-window "$direction" -P -F '#{pane_id}' -t "$pane" 'sleep 300')"
+    tmux_test send-keys -X -t "$pane" history-bottom
     assert_format "$pane" status-right ''
-    assert_format "$pane" pane-border-format '≡ '
+    assert_format "$pane" pane-border-format '────◆'
     assert_format "$sibling" pane-border-format ''
     load_theme
     assert_format "$pane" status-right ''
-    assert_format "$pane" pane-border-format '≡ '
+    assert_format "$pane" pane-border-format '────◆'
 
     # Give only the first pane scrollback, then focus its scrolling sibling.
     tmux_test send-keys -X -t "$pane" cancel
@@ -161,19 +160,22 @@ test_copy_positions() {
     tmux_test copy-mode -t "$pane"
     tmux_test copy-mode -t "$sibling"
     tmux_test send-keys -X -N 1 -t "$pane" scroll-up
-    assert_format "$pane" pane-border-format '≡ 1/'
-    assert_format "$sibling" pane-border-format '≡ 0/0'
+    assert_format "$pane" pane-border-format '1/'
+    assert_format "$pane" pane-border-format '────◆'
+    assert_format "$sibling" pane-border-format '0/0  ────◆'
+    tmux_test send-keys -X -t "$pane" history-top
+    assert_format "$pane" pane-border-format '◆────'
     tmux_test send-keys -X -t "$sibling" cancel
     assert_format "$sibling" pane-border-format ''
 
     # Resizing can change the offset. The location must follow visibility.
     tmux_test resize-pane -Z -t "$pane"
-    assert_format "$pane" status-right '≡ '
+    assert_format "$pane" status-right '◆'
     tmux_test resize-pane -Z -t "$pane"
     assert_format "$pane" status-right ''
-    assert_format "$pane" pane-border-format '≡ '
+    assert_format "$pane" pane-border-format '◆'
     tmux_test kill-pane -t "$sibling"
-    assert_format "$pane" status-right '≡ '
+    assert_format "$pane" status-right '◆'
     tmux_test send-keys -X -t "$pane" cancel
     assert_format "$pane" status-right ''
     assert_format "$pane" pane-border-format ''
@@ -208,9 +210,9 @@ source-file "$theme"
 EOF
     assert_palette_chrome "$background" "$text" "$accent" "$context" "$surface" "$muted" "$on_accent" "$warning"
     python3 "$SOURCE_ROOT/tests/tmux-colors.py" "$SOCKET" "$FLUME_RUNTIME/extras/palette/flume-$schema.json"
-    nvim --headless --clean -l "$SOURCE_ROOT/tests/tmux-scrollbar.lua" "$SOCKET" "$FLUME_RUNTIME/extras/palette/flume-$schema.json"
   done
   load_theme
+  nvim --headless --clean -l "$SOURCE_ROOT/tests/tmux-scroll-meter.lua" "$SOCKET"
 fi
 
 runner="$(tmux_test new-window -d -P -F '#{pane_id}' -t proof: -n run 'sleep 300')"
