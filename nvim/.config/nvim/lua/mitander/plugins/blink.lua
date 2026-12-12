@@ -1,33 +1,4 @@
-local winhighlight = "Normal:Normal,FloatBorder:FloatBorder,CursorLine:Visual,Search:None"
-local kind_icons = {
-    Text = "󰊄",
-    Method = "󰊕",
-    Function = "",
-    Constructor = "",
-    Field = "",
-    Variable = "󰆧",
-    Class = "󰌗",
-    Interface = "",
-    Module = "󰅩",
-    Property = "",
-    Unit = "󰜫",
-    Value = "󰎠",
-    Enum = "󰘨",
-    EnumMember = "",
-    Keyword = "󰌆",
-    Snippet = "󰘍",
-    Color = "󰏘",
-    File = "",
-    Folder = "",
-    Reference = "󰆑",
-    Constant = "󰏿",
-    Struct = "󰙅",
-    Event = "",
-    Operator = "󰒕",
-    TypeParameter = "",
-}
-
-local quiet_cmdline_commands = {
+local quiet_commands = {
     q = true,
     qa = true,
     qall = true,
@@ -46,28 +17,21 @@ local quiet_cmdline_commands = {
     xit = true,
 }
 
-local function should_show_cmdline_menu(ctx)
-    if vim.fn.getcmdtype() ~= ":" then
-        return false
-    end
-
+local function show_menu(ctx)
     local line = vim.trim(ctx.line or "")
-    if line == "" then
-        return false
-    end
-
-    -- Suppress the menu for bare commands like :w and :q!, but not their arguments.
     local command = line:match("^([%a]+)!?$")
-    return not (command and quiet_cmdline_commands[command:lower()])
+    return vim.fn.getcmdtype() == ":"
+        and line ~= ""
+        and not (command and quiet_commands[command:lower()])
 end
 
 local path_completion = { file = true, dir = true, file_in_path = true, dir_in_path = true }
 
+-- Native wildtrigger() omits dotfiles after a slash. Ask Ex for them too, respecting wildignore.
 local function complete_cmdline(source, ctx, callback)
     local line = ctx.line
     if
-        ctx.mode ~= "cmdline"
-        or vim.fn.getcmdtype() ~= ":"
+        vim.fn.getcmdtype() ~= ":"
         or ctx.cursor[2] ~= #line
         or line:sub(-1) ~= "/"
         or not path_completion[vim.fn.getcompletiontype(line)]
@@ -75,7 +39,6 @@ local function complete_cmdline(source, ctx, callback)
         return source:get_completions(ctx, callback)
     end
 
-    -- Ask Ex for dotfiles too so wildignore still applies.
     local hidden = vim.fn.getcompletion(line .. ".", "cmdline", true)
     return source:get_completions(ctx, function(result)
         for _, path in ipairs(hidden) do
@@ -90,54 +53,15 @@ end
 
 return {
     "saghen/blink.cmp",
-    event = { "InsertEnter", "CmdlineEnter" },
-    dependencies = "rafamadriz/friendly-snippets",
+    -- Blink schedules setup, so CmdlineEnter would miss the first pasted command.
+    event = "VeryLazy",
     version = "1.*",
     opts = {
-        keymap = {
-            preset = "none",
-            ["<C-n>"] = { "select_next", "fallback" },
-            ["<C-p>"] = { "select_prev", "fallback" },
-            ["<C-j>"] = { "select_next", "fallback" },
-            ["<C-k>"] = { "select_prev", "fallback" },
-            ["<C-u>"] = { "scroll_documentation_up", "fallback" },
-            ["<C-d>"] = { "scroll_documentation_down", "fallback" },
-            ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
-            ["<C-e>"] = { "cancel", "fallback" },
-            ["<CR>"] = { "accept", "fallback" },
-            -- Tab advances the snippet unless a completion is selected.
-            ["<Tab>"] = {
-                function(cmp)
-                    if cmp.snippet_active() then
-                        return cmp.accept()
-                    end
-                    return cmp.select_and_accept()
-                end,
-                "snippet_forward",
-                "fallback",
-            },
-            ["<S-Tab>"] = { "snippet_backward", "fallback" },
-        },
-        appearance = {
-            -- Flume styles the CmpItem* highlight groups.
-            use_nvim_cmp_as_default = true,
-        },
+        enabled = function()
+            return false
+        end,
         sources = {
-            providers = {
-                cmdline = { override = { get_completions = complete_cmdline } },
-                buffer = {
-                    max_items = 5,
-                    opts = {
-                        get_bufnrs = function()
-                            return require("mitander.buffer_limits").completion_buffers()
-                        end,
-                    },
-                },
-                snippets = {
-                    -- Keep snippets out of directory listings immediately after `/`.
-                    min_keyword_length = 1,
-                },
-            },
+            providers = { cmdline = { override = { get_completions = complete_cmdline } } },
         },
         cmdline = {
             sources = { "cmdline" },
@@ -145,9 +69,9 @@ return {
                 ["<Tab>"] = { "select_and_accept", "show_and_insert_or_accept_single" },
                 ["<C-j>"] = { "select_next", "fallback" },
                 ["<C-k>"] = { "select_prev", "fallback" },
-                -- Expand abbreviations after accepting a completion. Otherwise keep normal Enter.
                 ["<CR>"] = {
                     function(cmp)
+                        -- Expand abbreviations after a selection. Otherwise use normal Enter.
                         return cmp.accept({
                             callback = function()
                                 vim.api.nvim_feedkeys(vim.keycode("<C-]><CR>"), "n", false)
@@ -158,30 +82,8 @@ return {
                 },
             },
             completion = {
-                -- Run pasted commands as typed instead of accepting the first suggestion.
                 list = { selection = { preselect = false } },
-                menu = { auto_show = should_show_cmdline_menu },
-            },
-        },
-        completion = {
-            list = { selection = { preselect = false } },
-            menu = {
-                border = "single",
-                winhighlight = winhighlight,
-                draw = {
-                    components = {
-                        kind_icon = {
-                            text = function(ctx)
-                                return kind_icons[ctx.kind] or ctx.kind
-                            end,
-                        },
-                    },
-                },
-            },
-            documentation = {
-                auto_show = true,
-                auto_show_delay_ms = 200,
-                window = { border = "single", winhighlight = winhighlight },
+                menu = { auto_show = show_menu },
             },
         },
     },

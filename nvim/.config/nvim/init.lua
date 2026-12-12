@@ -25,6 +25,9 @@ vim.opt.termguicolors = true
 vim.opt.signcolumn = "yes"
 vim.opt.cursorline = true
 vim.opt.scrolloff = 8
+if vim.fn.exists("+scrolloffpad") == 1 then
+    vim.opt.scrolloffpad = 1
+end
 vim.opt.breakindent = true
 vim.opt.linebreak = true
 vim.opt.showcmd = false
@@ -46,6 +49,7 @@ vim.opt.synmaxcol = 300
 vim.opt.updatetime = 200
 vim.opt.timeoutlen = 300
 require("mitander.buffer_limits").setup_treesitter()
+require("mitander.completion").setup()
 
 -- fzf-lua expects sh quoting, not fish.
 vim.opt.shell = "/bin/sh"
@@ -55,6 +59,10 @@ vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
 vim.keymap.set("n", "q", "<nop>")
+if vim.fn.has("nvim-0.13") == 1 then
+    vim.keymap.set({ "n", "x" }, "<leader>m", "Q", { desc = "Place multicursors" })
+    vim.keymap.set("n", "q=", "q=", { desc = "Toggle multicursor follow" })
+end
 
 -- Expand %% to the current file's directory or the directory shown in Oil.
 vim.cmd.cabbr({
@@ -128,7 +136,8 @@ vim.keymap.set("v", ">", ">gv")
 vim.keymap.set("v", "<tab>", ">gv")
 vim.keymap.set("v", "<s-tab>", "<gv")
 
-vim.keymap.set("n", "<enter>", vim.cmd.noh)
+-- Keep the stock redraw and cleanup before tmux takes over Ctrl-L.
+vim.keymap.set("n", "<enter>", vim.fn.maparg("<C-l>", "n"))
 
 -- Tabs
 vim.keymap.set("n", "<s-h>", vim.cmd.tabp)
@@ -137,6 +146,9 @@ vim.keymap.set("n", "<s-q>", vim.cmd.tabc)
 vim.keymap.set("n", "<c-t>", vim.cmd.tabe)
 
 vim.keymap.set("n", "<leader><enter>", vim.cmd.make)
+vim.keymap.set("n", "<leader>u", function()
+    require("undotree").open({ command = "topleft 40vnew" })
+end, { desc = "Toggle undo tree" })
 
 -- Cursor position after joins, scrolling and searches
 vim.keymap.set("n", "J", "mzJ`z")
@@ -262,6 +274,29 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
+-- 'listchars' belongs to the window, but the indent width belongs to the buffer.
+local function indent_guides()
+    local enabled = vim.bo.buftype == "" and vim.bo.filetype ~= "" and vim.bo.filetype ~= "oil"
+    local guide = "▎" .. string.rep(" ", vim.fn.shiftwidth() - 1)
+    for _, win in ipairs(vim.fn.win_findbuf(vim.api.nvim_get_current_buf())) do
+        local options = vim.wo[win][0]
+        options.list = enabled
+        if enabled then
+            options.listchars = "tab:  ,leadtab:▎ ,leadmultispace:" .. guide
+        end
+    end
+end
+
+vim.api.nvim_create_autocmd({ "BufWinEnter", "FileType" }, {
+    group = group,
+    callback = indent_guides,
+})
+vim.api.nvim_create_autocmd("OptionSet", {
+    group = group,
+    pattern = { "shiftwidth", "tabstop" },
+    callback = indent_guides,
+})
+
 vim.api.nvim_create_autocmd("TermOpen", {
     group = group,
     callback = function()
@@ -285,7 +320,8 @@ vim.api.nvim_create_autocmd("WinLeave", {
     end,
 })
 
--- Project root
+-- Keep the project cwd for pickers and shell popups in Oil, the tree and unnamed buffers.
+-- A buffer-local :bcd would fall back to the launch directory there.
 vim.api.nvim_create_autocmd("BufEnter", {
     group = group,
     callback = function()
@@ -366,3 +402,6 @@ require("lazy").setup({
         },
     },
 })
+
+-- Lazy resets runtimepath during setup.
+vim.cmd.packadd("nvim.undotree")

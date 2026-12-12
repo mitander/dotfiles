@@ -34,7 +34,6 @@ function M.completion_buffers()
             seen[bufnr] = true
             local bytes = size_bytes(bufnr)
 
-            -- Bound the combined input too: Blink discards all words when its total is too large.
             if total_bytes + bytes <= max_bytes then
                 buffers[#buffers + 1] = bufnr
                 total_bytes = total_bytes + bytes

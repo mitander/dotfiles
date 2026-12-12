@@ -119,6 +119,19 @@ ok, err = xpcall(function()
     vim.api.nvim_del_user_command("Messages")
     assert(opened, "cold :mes skipped the Messages alias")
 
+    -- An oversized split must not crowd out local words or contribute its own matches.
+    vim.cmd.vnew()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "otherWord", string.rep("x", 110000) })
+    vim.cmd.wincmd("p")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "localWord localWord" })
+    local words = require("mitander.completion").words(0, "Wrd")
+    assert(vim.deep_equal(words, { "localWord" }), vim.inspect(words))
+    vim.api.nvim_feedkeys(vim.keycode("oloc<C-Space><Tab><Esc>"), "xt", false)
+    assert(vim.api.nvim_get_current_line() == "localWord", "Tab lost the local completion")
+    vim.bo.modified = false
+    vim.cmd.wincmd("p")
+    vim.cmd.bwipeout({ bang = true })
+
     local plain = dir .. "/plain"
     vim.fn.writefile({}, plain .. "/a.txt")
     vim.cmd.edit(plain .. "/a.txt")
@@ -143,4 +156,4 @@ vim.env.XDG_DATA_HOME, vim.env.TMUX_PANE, vim.env.NVIM_SCREENSHOT_MODE = data, p
 vim.api.nvim_set_current_dir(root)
 vim.fn.delete(dir, "rf")
 assert(ok, err)
-print("PASS: cold command aliases and project roots after marker changes")
+print("PASS: cold aliases, native completion beside a large split and project root changes")

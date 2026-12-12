@@ -8,7 +8,7 @@ return {
             return {
                 tools = { test_executor = "background" },
                 server = {
-                    capabilities = require("blink.cmp").get_lsp_capabilities(),
+                    capabilities = vim.lsp.protocol.make_client_capabilities(),
                     lspmux = { enable = false },
                     on_attach = function(_, bufnr)
                         local function map(lhs, command, desc)

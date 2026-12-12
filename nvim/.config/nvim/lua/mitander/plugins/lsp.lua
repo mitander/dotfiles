@@ -24,7 +24,7 @@ end
 return {
     "neovim/nvim-lspconfig",
 
-    -- Match the pinned server filetypes without loading LSP/completion for plain text.
+    -- Match the pinned server filetypes without loading LSP for plain text.
     ft = {
         "astro",
         "c",
@@ -219,10 +219,8 @@ return {
             oxlint_before_init(params, config)
         end
 
-        local ok, blink = pcall(require, "blink.cmp")
         local defaults = {
-            capabilities = ok and blink.get_lsp_capabilities(nil, true)
-                or vim.lsp.protocol.make_client_capabilities(),
+            capabilities = vim.lsp.protocol.make_client_capabilities(),
         }
 
         for server, server_opts in pairs(opts.servers) do
