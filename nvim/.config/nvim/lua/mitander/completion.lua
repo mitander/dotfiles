@@ -37,6 +37,21 @@ function M.words(findstart, base)
     return words
 end
 
+-- Neovim prepends buffer matches when the server replies. Prefer the item that
+-- carries snippet edits. A custom comparator also takes over LSP ranking.
+local function prefer_lsp(a, b)
+    local left = vim.tbl_get(a, "user_data", "nvim", "lsp", "completion_item")
+    local right = vim.tbl_get(b, "user_data", "nvim", "lsp", "completion_item")
+    if not left or not right then
+        return left ~= nil
+    end
+    local x, y = a._fuzzy_score or 0, b._fuzzy_score or 0
+    if x ~= y then
+        return x > y
+    end
+    return (left.sortText or left.label) < (right.sortText or right.label)
+end
+
 local function selected()
     return vim.fn.complete_info({ "selected" }).selected >= 0
 end
@@ -52,7 +67,10 @@ function M.setup()
         callback = function(args)
             local client = assert(vim.lsp.get_client_by_id(args.data.client_id))
             if client:supports_method("textDocument/completion", args.buf) then
-                vim.lsp.completion.enable(true, client.id, args.buf, { autotrigger = true })
+                vim.lsp.completion.enable(true, client.id, args.buf, {
+                    autotrigger = true,
+                    cmp = prefer_lsp,
+                })
                 -- 'o' asks the omnifunc for partial identifiers, not just trigger characters.
                 vim.bo[args.buf].complete = "o," .. vim.go.complete
             end
