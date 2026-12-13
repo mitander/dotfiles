@@ -19,6 +19,10 @@ class Row:
     path: Path | None = None
 
 
+def run_json(*command: str | Path) -> object:
+    return json.loads(subprocess.check_output(command, encoding="utf-8"))
+
+
 def object_fields(value: object) -> dict[str, object]:
     if not isinstance(value, dict):
         raise ValueError("expected a JSON object")
@@ -51,19 +55,22 @@ def tree_rows(nodes: list[object], parent: Path | None = None, prefix: str = "")
         name = node.get("name")
         if not isinstance(name, str):
             raise ValueError("tree returned an entry without a name")
-        path = Path(name) if parent is None else parent / name
+
+        path = Path(name).absolute() if parent is None else parent / name
         last = index == len(nodes) - 1
         branch = "" if parent is None else "└── " if last else "├── "
         label = prefix + branch + display_name(name)
-        if node.get("type") == "directory":
-            rows.append(Row(label + "/" if not label.endswith("/") else label))
+
+        kind = node.get("type")
+        if kind == "directory":
+            rows.append(Row(label if label.endswith("/") else label + "/"))
             children = array_items(node.get("contents", []))
             child_prefix = prefix + ("" if parent is None else "    " if last else "│   ")
             rows.extend(tree_rows(children, path, child_prefix))
         else:
-            if node.get("type") == "link":
+            if kind == "link":
                 label += " -> " + display_name(str(node.get("target", "")))
-            rows.append(Row(label, path if node.get("type") == "file" else None))
+            rows.append(Row(label, path if kind == "file" else None))
     return rows
 
 
@@ -79,27 +86,14 @@ def code_lines(value: object) -> int:
 
 def file_counts(paths: list[Path]) -> dict[Path, int]:
     counts: dict[Path, int] = {}
-    # Explicit files keep counting consistent with tree's filters. Batch argv to stay
-    # below OS argument limits without launching a process for every individual file.
-    for start in range(0, len(paths), 128):
-        result = subprocess.run(
-            [
-                "tokei",
-                "--files",
-                "--output",
-                "json",
-                "--hidden",
-                "--no-ignore",
-                "--",
-                *(str(path.absolute()) for path in paths[start : start + 128]),
-            ],
-            check=True,
-            stdout=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
+    # Let tree choose the files. Batch them to keep tokei's argument list short.
+    batch_size = 128
+    for start in range(0, len(paths), batch_size):
+        batch = paths[start : start + batch_size]
+        languages = run_json(
+            "tokei", "--files", "--output", "json", "--hidden", "--no-ignore", "--", *batch
         )
-        languages = object_fields(json.loads(result.stdout))
-        for language, value in languages.items():
+        for language, value in object_fields(languages).items():
             if language == "Total":
                 continue
             reports = array_items(object_fields(value).get("reports", []))
@@ -120,7 +114,7 @@ def render(rows: list[Row], counts: dict[Path, int], *, color: bool) -> str:
         if row.path is None:
             lines.append(row.label)
             continue
-        count = counts.get(row.path.absolute())
+        count = counts.get(row.path)
         number = str(count) if count is not None else "—"
         number = number.rjust(count_width)
         if color:
@@ -174,14 +168,7 @@ def main() -> int:
                 if not args.d:
                     nodes.append({"type": "file", "name": name})
             else:
-                result = subprocess.run(
-                    [*command, "--", name],
-                    check=True,
-                    stdout=subprocess.PIPE,
-                    text=True,
-                    encoding="utf-8",
-                )
-                nodes.extend(array_items(json.loads(result.stdout)))
+                nodes.extend(array_items(run_json(*command, "--", name)))
         rows = tree_rows(nodes)
         counts = file_counts([row.path for row in rows if row.path is not None])
         print(render(rows, counts, color=color))

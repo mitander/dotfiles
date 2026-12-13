@@ -1,16 +1,9 @@
 #!/usr/bin/env sh
 set -eu
-# Home Manager exposes this command through a chain of absolute and relative links.
-script=$0
-while [ -L "$script" ]; do
-  directory=$(CDPATH='' cd -- "$(dirname -- "$script")" && pwd)
-  script=$(readlink "$script")
-  case "$script" in
-  /*) ;;
-  *) script=$directory/$script ;;
-  esac
-done
-cd "$(CDPATH='' cd -- "$(dirname -- "$script")/.." && pwd)"
+
+# Follow the Home Manager links back to this checkout.
+script=$(realpath -- "$0")
+cd -- "${script%/*}/.."
 
 case "${1:-write}" in
 write)
@@ -32,15 +25,13 @@ fish_indent=${FISH_INDENT:-"$HOME/.nix-profile/bin/fish_indent"}
 for tool in prettier shfmt "$fish_indent" stylua alejandra taplo ruff; do
   command -v "$tool" >/dev/null
 done
+
 if [ "$mode" = --check ]; then
   command -v shellcheck >/dev/null
-fi
-
-# The Python write path sorts imports and formats without applying other lint fixes.
-if [ "$mode" = --check ]; then
   ruff check --no-cache --config ruff.toml .
   ruff format --no-cache --config ruff.toml --check .
 else
+  # Only fix import order, not other lint findings.
   ruff check --no-cache --config ruff.toml --select I --fix .
   ruff format --no-cache --config ruff.toml .
 fi
@@ -49,7 +40,6 @@ prettier "$mode" --ignore-path .gitignore --ignore-path .prettierignore '**/*.{m
 shfmt -i 2 "$shell_mode" .
 "$fish_indent" "$mode" fish/.config/fish/config.fish
 
-# Run shell diagnostics only in check mode.
 if [ "$mode" = --check ]; then
   shfmt -f=0 . | xargs -0 shellcheck -x
   stylua --allow-hidden --check nvim tests

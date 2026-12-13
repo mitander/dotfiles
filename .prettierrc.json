@@ -2,11 +2,5 @@
   "printWidth": 100,
   "tabWidth": 2,
   "proseWrap": "always",
-  "endOfLine": "lf",
-  "overrides": [
-    {
-      "files": ["*.js", "*.mjs", "*.cjs", "*.ts", "*.tsx"],
-      "options": { "tabWidth": 4 }
-    }
-  ]
+  "endOfLine": "lf"
 }

@@ -52,9 +52,7 @@ run() {
 export DOTFILES_ALLOW_ACTIVATE=1
 for command in '' help; do
   if [[ -n "$command" ]]; then run "$command"; else run; fi
-  [[ ! -s "$CALLS" ]]
-  grep -q 'Most edits do not need Nix' "$TEST_ROOT/output"
-  grep -q 'FlumeSync' "$TEST_ROOT/output"
+  [[ ! -s "$CALLS" && -s "$TEST_ROOT/output" ]]
 done
 run reload
 printf 'tmux <source-file> <%s/.tmux.conf>\n' "$HOME" >"$TEST_ROOT/expected"

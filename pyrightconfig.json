@@ -1,14 +1,5 @@
 {
-  "include": [
-    "scripts/install-myran.py",
-    "scripts/loc-tree.py",
-    "tests/loc-tree.py",
-    "tests/install-myran.py",
-    "tests/tracker-editable.py",
-    "tests/tmux-colors.py",
-    "tests/fish-prompt.py",
-    "tests/yazi-colors.py"
-  ],
+  "include": ["scripts/*.py", "tests/*.py"],
   "pythonVersion": "3.11",
   "typeCheckingMode": "standard"
 }

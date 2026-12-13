@@ -8,7 +8,7 @@ mkdir -p "$temporary/checkout/scripts" "$temporary/bin" "$temporary/links" "$tem
 cp "$ROOT/scripts/format.sh" "$temporary/checkout/scripts/format.sh"
 git -C "$temporary/checkout" init -q
 printf '\n' >"$temporary/checkout/fixture.toml"
-EXPECTED_ROOT=$(cd "$temporary/checkout" && pwd)
+EXPECTED_ROOT=$(cd "$temporary/checkout" && pwd -P)
 export EXPECTED_ROOT FORMAT_CALLS="$temporary/calls"
 for tool in prettier shfmt fish_indent stylua alejandra taplo ruff shellcheck; do
   # shellcheck disable=SC2016 # Expand fixture paths when the stub runs.
@@ -16,7 +16,8 @@ for tool in prettier shfmt fish_indent stylua alejandra taplo ruff shellcheck; d
   chmod +x "$temporary/bin/$tool"
 done
 export PATH="$temporary/bin:$PATH" FISH_INDENT="$temporary/bin/fish_indent"
-ln -s "$temporary/checkout/scripts/format.sh" "$temporary/links/absolute"
+ln -s "$temporary/checkout" "$temporary/linked checkout"
+ln -s "$temporary/linked checkout/scripts/format.sh" "$temporary/links/absolute"
 ln -s absolute "$temporary/links/relative"
 ln -s ../links/relative "$temporary/bin/dotfiles-format"
 cd "$temporary/caller"
