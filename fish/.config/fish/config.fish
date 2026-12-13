@@ -47,7 +47,7 @@ function __myran_legacy_match
 end
 
 function nvim
-    if test -z "$TMUX"; or test -n "$NVIM"; or test -n "$TMUX_EDIT_BYPASS"
+    if test -z "$TMUX"; or test -n "$NVIM"; or test -n "$TMUX_EDIT_BYPASS"; or not command -q myran
         command nvim $argv
         return $status
     end
