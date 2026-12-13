@@ -37,6 +37,10 @@ print("PASS: oxlint project detection and upstream initialization")
 local buf = vim.api.nvim_get_current_buf()
 vim.api.nvim_exec_autocmds("LspAttach", { group = "LspSetup", buf = buf })
 assert(vim.fn.maparg("gd", "n", false, true).buffer == 1, "LSP mappings were not attached")
+assert(
+    vim.fn.maparg("<leader>d", "n", false, true).buffer ~= 1,
+    "LSP shadowed the diagnostics picker"
+)
 assert(vim.fn.maparg("<C-s>", "i", false, true).buffer == 0, "LSP shadowed native signature help")
 
 vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "start", "one", "two", "three" })

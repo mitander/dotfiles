@@ -11,7 +11,8 @@ vim.opt.expandtab = true
 vim.opt.smartindent = true
 vim.opt.formatoptions = "rqnlj"
 vim.opt.virtualedit = "block"
-vim.opt.jumpoptions = "stack"
+vim.opt.jumpoptions = "stack,clean,view"
+vim.opt.switchbuf:append("usetab")
 
 vim.opt.smartcase = true
 vim.opt.ignorecase = true
@@ -58,10 +59,15 @@ vim.opt.shell = "/bin/sh"
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
+-- Disable macro recording without losing the command and search history windows.
 vim.keymap.set("n", "q", "<nop>")
+vim.keymap.set("n", "q:", "q:")
+vim.keymap.set("n", "q/", "q/")
 if vim.fn.has("nvim-0.13") == 1 then
     vim.keymap.set({ "n", "x" }, "<leader>m", "Q", { desc = "Place multicursors" })
     vim.keymap.set("n", "q=", "q=", { desc = "Toggle multicursor follow" })
+    -- Earlier versions restart without restoring the session.
+    vim.keymap.set("n", "<leader>rl", "<cmd>restart<cr>", { desc = "Restart Neovim" })
 end
 
 -- Expand %% to the current file's directory or the directory shown in Oil.

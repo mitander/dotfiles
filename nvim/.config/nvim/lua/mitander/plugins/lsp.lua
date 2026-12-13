@@ -165,7 +165,6 @@ return {
                 )
                 map("gI", qf_implementations, "Implementations in quickfix")
                 map("go", vim.diagnostic.open_float, "Line diagnostics")
-                map("<leader>d", vim.diagnostic.setloclist, "Buffer diagnostics")
                 map("<leader>rn", vim.lsp.buf.rename, "Rename symbol")
                 map("<leader>s", vim.lsp.buf.signature_help, "Signature help")
                 map("K", function()
@@ -219,12 +218,8 @@ return {
             oxlint_before_init(params, config)
         end
 
-        local defaults = {
-            capabilities = vim.lsp.protocol.make_client_capabilities(),
-        }
-
         for server, server_opts in pairs(opts.servers) do
-            vim.lsp.config(server, vim.tbl_deep_extend("force", defaults, server_opts))
+            vim.lsp.config(server, server_opts)
             vim.lsp.enable(server)
         end
     end,

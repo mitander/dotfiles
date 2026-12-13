@@ -148,6 +148,28 @@ ok, err = xpcall(function()
     vim.fn.delete(plain .. "/.git", "d")
     vim.api.nvim_set_current_buf(file)
     assert(vim.fn.getcwd() == dir, "kept removed repository instead of parent Makefile")
+
+    -- Enter can jump across tabs. Close the original list, not the destination window.
+    vim.opt.rtp:append(root .. "/nvim/.config/nvim/after")
+    vim.cmd("filetype plugin on")
+    local target = vim.api.nvim_get_current_win()
+    vim.cmd.tabnew()
+    local source = vim.api.nvim_get_current_win()
+    local entries = { { bufnr = file, lnum = 1, text = "result" } }
+    for _, kind in ipairs({ "quickfix", "location" }) do
+        vim.api.nvim_set_current_win(source)
+        if kind == "quickfix" then
+            vim.fn.setqflist(entries)
+            vim.cmd.copen()
+        else
+            vim.fn.setloclist(0, entries)
+            vim.cmd.lopen()
+        end
+        local list = vim.api.nvim_get_current_win()
+        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+        assert(not vim.api.nvim_win_is_valid(list), kind .. " list did not close")
+        assert(vim.api.nvim_get_current_win() == target, kind .. " lost the open tab")
+    end
 end, debug.traceback)
 if vim.fn.exists("#mitander") == 1 then
     vim.api.nvim_clear_autocmds({ group = "mitander", event = "VimLeavePre" })
@@ -156,4 +178,4 @@ vim.env.XDG_DATA_HOME, vim.env.TMUX_PANE, vim.env.NVIM_SCREENSHOT_MODE = data, p
 vim.api.nvim_set_current_dir(root)
 vim.fn.delete(dir, "rf")
 assert(ok, err)
-print("PASS: cold aliases, native completion beside a large split and project root changes")
+print("PASS: cold aliases, completion beside a large split, root changes and cross-tab list jumps")
