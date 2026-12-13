@@ -127,6 +127,10 @@ for table in root prefix; do
   closing="$(tmux_test split-window -h -P -F '#{pane_id}' -t "$run_origin" 'sleep 300')"
   tmux_test set-option -p -t "$closing" @workspace_pane_role "$role"
   tmux_test select-window -t "$closing"
+  # The bundled dark fallback reserves the accent for the tab, not the split.
+  borders="$(tmux_test display-message -p -t "$closing" '#{E:pane-active-border-style} #{E:pane-border-style}')"
+  expected="$(tmux_test display-message -p -t "$closing" 'fg=#{thm_lgray},bg=#{thm_bg} fg=#{thm_gray},bg=#{thm_bg}')"
+  [[ "$borders" == "$expected" ]] || fail "unexpected dark split borders: $borders"
   invoke_binding "$table" "$key"
   wait_until 'ordinary pane did not close' pane_is_gone "$closing"
   [[ "$(tmux_test list-panes -t "$run_origin" -F '#{pane_id}')" == "$run_origin" ]] || fail 'close removed a sibling'
