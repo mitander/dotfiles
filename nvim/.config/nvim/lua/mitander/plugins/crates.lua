@@ -1,63 +1,45 @@
-local function cargo_keymaps(bufnr)
+local function cargo_keymaps(buf)
     local crates = require("crates")
-    local opts = { buffer = bufnr, remap = false, silent = true }
+    local function map(mode, key, action, desc)
+        vim.keymap.set(mode, key, action, { buffer = buf, silent = true, desc = desc })
+    end
 
-    vim.keymap.set("n", "<leader>ct", crates.toggle, opts)
-    vim.keymap.set("n", "<leader>cr", crates.reload, opts)
-    vim.keymap.set("n", "<leader>cv", crates.show_versions_popup, opts)
-    vim.keymap.set("n", "<leader>cf", crates.show_features_popup, opts)
-    vim.keymap.set("n", "<leader>cd", crates.show_dependencies_popup, opts)
-    vim.keymap.set("n", "<leader>cu", crates.update_crate, opts)
-    vim.keymap.set("v", "<leader>cu", crates.update_crates, opts)
-    vim.keymap.set("n", "<leader>ca", crates.update_all_crates, opts)
-    vim.keymap.set("n", "<leader>cU", crates.upgrade_crate, opts)
-    vim.keymap.set("v", "<leader>cU", crates.upgrade_crates, opts)
-    vim.keymap.set("n", "<leader>cA", crates.upgrade_all_crates, opts)
-    vim.keymap.set("n", "<leader>cH", crates.open_homepage, opts)
-    vim.keymap.set("n", "<leader>cR", crates.open_repository, opts)
-    vim.keymap.set("n", "<leader>cD", crates.open_documentation, opts)
-    vim.keymap.set("n", "<leader>cC", crates.open_crates_io, opts)
-    vim.keymap.set("n", "<leader>cL", crates.open_lib_rs, opts)
+    map("n", "<leader>cv", crates.show_versions_popup, "Show crate versions")
+    map("n", "<leader>cf", crates.show_features_popup, "Show crate features")
+    map("n", "<leader>cd", crates.show_dependencies_popup, "Show crate dependencies")
+    map("n", "<leader>cu", crates.update_crate, "Update crate within constraints")
+    map("x", "<leader>cu", crates.update_crates, "Update selected crates within constraints")
+    map("n", "<leader>cU", crates.upgrade_crate, "Upgrade crate to latest")
+    map("x", "<leader>cU", crates.upgrade_crates, "Upgrade selected crates to latest")
 end
 
 return {
-    { "nvim-lua/plenary.nvim", lazy = true },
-    {
-        "saecki/crates.nvim",
-        event = { "BufReadPost Cargo.toml", "BufNewFile Cargo.toml" },
-        config = function()
-            require("crates").setup({
-                autoupdate_throttle = 50,
-                max_parallel_requests = 32,
-                popup = {
-                    show_version_date = true,
-                },
-                completion = {
-                    crates = {
-                        enabled = true,
-                        max_results = 30,
-                    },
-                },
-                lsp = {
-                    enabled = true,
-                    actions = true,
-                    completion = true,
-                    hover = true,
-                },
-            })
-
-            if vim.fn.expand("%:t") == "Cargo.toml" then
-                cargo_keymaps(0)
-            end
-
-            local crates_group = vim.api.nvim_create_augroup("CratesKeymaps", { clear = true })
-            vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
-                group = crates_group,
-                pattern = "Cargo.toml",
-                callback = function(args)
-                    cargo_keymaps(args.buf)
-                end,
-            })
-        end,
+    "saecki/crates.nvim",
+    lazy = true,
+    init = function()
+        vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+            group = vim.api.nvim_create_augroup("CargoManifest", { clear = true }),
+            pattern = "Cargo.toml",
+            callback = function(event)
+                -- Setup attaches the first manifest. After that crates.nvim only handles reads.
+                if not package.loaded.crates then
+                    require("crates")
+                elseif event.event == "BufNewFile" then
+                    vim.api.nvim_exec_autocmds("BufReadPost", {
+                        group = "Crates",
+                        buf = event.buf,
+                        modeline = false,
+                    })
+                end
+            end,
+        })
+    end,
+    opts = {
+        on_attach = cargo_keymaps,
+        autoupdate_throttle = 50,
+        max_parallel_requests = 32,
+        popup = { show_version_date = true },
+        completion = { crates = { max_results = 30 } },
+        lsp = { enabled = true, actions = true, completion = true, hover = true },
     },
 }

@@ -2,12 +2,5 @@ return {
     "kylechui/nvim-surround",
     version = "*",
     event = { "BufReadPost", "BufNewFile" },
-    config = function()
-        require("nvim-surround").setup({
-            -- Use the default keymaps:
-            -- ys{motion}{char} - add surround
-            -- ds{char}         - delete surround
-            -- cs{target}{char} - change surround
-        })
-    end,
+    opts = {},
 }

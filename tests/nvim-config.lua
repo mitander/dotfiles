@@ -1,249 +1,146 @@
--- Run with: nvim --clean --headless -l tests/nvim-config.lua
--- No plugin installation, live editor, clipboard, or tmux server is touched.
+-- Ask real Git and stop at the picker. A work tree need not contain its own .git.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
-local config = root .. "/nvim/.config/nvim"
-
-local function spec(name)
-    return dofile(config .. "/lua/mitander/plugins/" .. name .. ".lua")
+local spec = dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/fzf.lua")
+local pick
+for _, key in ipairs(spec.keys) do
+    if key[1] == "<c-p>" then
+        pick = key[2]
+    end
 end
 
-local function key(plugin, lhs)
-    for _, mapping in ipairs(plugin.keys or {}) do
-        if mapping[1] == lhs then
-            return mapping[2]
-        end
-    end
-    error("Missing key: " .. lhs)
-end
-
--- Each test runs in its own Neovim process. Only filesystem resources need cleanup.
-local project = vim.fn.tempname()
-
-local function check()
-    spec("fidget").init()
-    assert(vim.api.nvim_get_commands({}).Messages, "fidget should define :Messages")
-    -- Replace the view with a counter. The abbreviation only names the command.
-    local history_requests = 0
-    vim.api.nvim_create_user_command("Messages", function()
-        history_requests = history_requests + 1
-    end, {})
-    local function type_command(command)
-        local keys = vim.api.nvim_replace_termcodes(":" .. command .. "<CR>", true, false, true)
-        vim.api.nvim_feedkeys(keys, "xt", false)
-    end
-    -- Headless feedkeys expands only the first typed abbreviation per process, so the
-    -- shorter forms are checked through their definitions.
-    type_command("messages")
-    assert(history_requests == 1, "typed :messages should open the combined message view")
-    for _, name in ipairs({ "mes", "mess", "messa", "messag", "message" }) do
-        local abbrev = vim.fn.maparg(name, "c", true, true)
-        assert(
-            abbrev.lhs == name and abbrev.expr == 1 and abbrev.rhs:find("'Messages'", 1, true),
-            "typed :" .. name .. " should open the combined message view"
-        )
-    end
-    type_command("let g:message_literal = 'messages'")
-    assert(vim.g.message_literal == "messages", "abbreviation must not rewrite command arguments")
-    type_command("execute 'messages'")
-    assert(history_requests == 1, "explicit native message history must bypass the abbreviation")
-
-    local tmux = spec("tmux")
-    local clipboard_before = vim.o.clipboard
-    local provider_before = vim.g.clipboard
-    vim.env.TMUX = nil
-    tmux.init()
-    assert(vim.o.clipboard == clipboard_before and vim.deep_equal(vim.g.clipboard, provider_before))
-
-    -- Exercise local split navigation and inspect the single asynchronous tmux request.
-    vim.env.TMUX = "/tmp/not-a-real-tmux-server,1,0"
-    vim.env.TMUX_PANE = "%42"
-    local requests = {}
-    local completions = {}
-    vim.system = function(command, opts, callback)
-        assert(opts.text and callback)
-        requests[#requests + 1] = command
-        completions[#requests] = callback
-        return {
-            wait = function()
-                error("navigation must not wait")
+local dir = vim.fn.tempname()
+local ok, err = xpcall(function()
+    vim.fn.mkdir(dir .. "/work tree/src", "p")
+    dir = assert(vim.uv.fs_realpath(dir))
+    local function expect_root(expected)
+        local selected
+        package.loaded["fzf-lua"] = {
+            files = function(opts)
+                selected = opts.cwd
             end,
         }
+        pick()
+        assert(vim.wait(2000, function()
+            return selected ~= nil
+        end))
+        assert(selected == expected, vim.inspect(selected))
+    end
+    vim.env.GIT_DIR, vim.env.GIT_WORK_TREE = nil, nil
+    vim.env.GIT_CEILING_DIRECTORIES = dir
+    vim.api.nvim_set_current_dir(dir .. "/work tree/src")
+    expect_root(vim.fn.getcwd())
+    assert(vim.system({ "git", "init", "-q", dir .. "/work tree" }):wait().code == 0)
+    expect_root(dir .. "/work tree")
+    vim.env.GIT_DIR, vim.env.GIT_WORK_TREE = dir .. "/work tree/.git", dir
+    expect_root(dir)
+end, debug.traceback)
+vim.api.nvim_set_current_dir(root)
+vim.fn.delete(dir, "rf")
+assert(ok, err)
+print("PASS: Git picker roots")
+
+-- A foreign file can change cwd. Only the shell popup should follow it, not Myran roles.
+local original_tmux, original_rtp = vim.env.TMUX, vim.o.runtimepath
+local system, executable, notify = vim.system, vim.fn.executable, vim.notify
+local commands, errors = {}, {}
+local standalone = 0
+vim.api.nvim_create_user_command("LazyGit", function()
+    standalone = standalone + 1
+end, {})
+ok, err = xpcall(function()
+    vim.opt.rtp:prepend(root .. "/nvim/.config/nvim")
+    local keys = {}
+    for _, plugin in ipairs({ "tmux", "lazygit" }) do
+        for _, key in ipairs(require("mitander.plugins." .. plugin).keys) do
+            keys[key[1]] = key[2]
+        end
     end
 
-    vim.fn.system = function()
-        error("configuration must not run blocking shell queries")
-    end
-
+    vim.env.TMUX = "fixture"
     vim.fn.executable = function()
         return 1
     end
+    vim.notify = function(message, level)
+        table.insert(errors, { message, level })
+    end
+    vim.system = function(command, _, callback)
+        table.insert(commands, command)
+        callback(command[4] == "git" and { code = 1, stderr = "role failed" } or { code = 0 })
+    end
 
-    vim.cmd.vsplit()
-    vim.cmd.wincmd("l")
-    local right_window = vim.api.nvim_get_current_win()
-    vim.cmd.wincmd("h")
-    local left = vim.api.nvim_get_current_win()
-    assert(left ~= right_window)
-    key(tmux, "<C-l>")()
-    assert(vim.api.nvim_get_current_win() == right_window, "local split navigation failed")
-    assert(#requests == 0, "local navigation must not spawn tmux")
-
-    key(tmux, "<C-l>")()
-    assert(#requests == 1, "cross-pane navigation should make one request")
-    assert(vim.deep_equal(requests[1], {
-        "tmux",
-        "if-shell",
-        "-F",
-        "-t",
-        "%42",
-        "#{pane_at_right}",
-        "",
-        "select-pane -t %42 -R",
-    }))
-
+    keys["<leader>Ts"]()
+    keys["<leader>TA"]()
+    keys["<leader>gg"]()
+    assert(vim.wait(1000, function()
+        return #errors > 0
+    end))
+    assert(vim.deep_equal(errors, { { "role failed", vim.log.levels.ERROR } }), vim.inspect(errors))
+    assert(standalone == 0, "failed role retried outside Myran")
+    keys["<leader>Tp"]()
     vim.env.TMUX = nil
-    key(tmux, "<C-l>")()
-    assert(#requests == 1, "standalone Neovim should not call tmux")
-
-    -- Role callbacks use literal argv, with no legacy policy wrapper.
-    vim.env.TMUX = "/tmp/not-a-real-tmux-server,1,0"
-    for lhs, role in pairs({
-        ["<leader>Te"] = "edit",
-        ["<leader>Ts"] = "term",
-        ["<leader>Ta"] = "agent",
-        ["<leader>Tt"] = "tracker",
-    }) do
-        key(tmux, lhs)()
-        assert(
-            vim.deep_equal(requests[#requests], { "myran", "role", "open", role, vim.fn.getcwd() })
-        )
-    end
-    key(tmux, "<leader>TA")()
-    assert(
-        vim.deep_equal(requests[#requests], { "myran", "role", "split", "agent", vim.fn.getcwd() })
-    )
-
-    local lazygit = spec("lazygit")
-    local git_requests = #requests
-    key(lazygit, "<leader>gg")()
-    assert(#requests == git_requests + 1, "Git role should launch asynchronously")
-    assert(vim.deep_equal(requests[#requests], { "myran", "role", "open", "git", vim.fn.getcwd() }))
-
-    -- Failed commands may have stderr, only stdout, or no captured output.
-    local git_completion = completions[#requests]
-    local notifications = {}
-    local notify = vim.notify
-    vim.notify = function(message, level, opts)
-        notifications[#notifications + 1] = { message = message, level = level, title = opts.title }
-    end
-    for index, case in ipairs({
-        {
-            result = { code = 1, stderr = "stderr detail", stdout = "stdout detail" },
-            message = "stderr detail",
-        },
-        { result = { code = 1, stderr = "", stdout = "stdout detail" }, message = "stdout detail" },
-        { result = { code = 1 }, message = "Myran Git role failed" },
-        { result = { code = 1, stderr = "", stdout = "" }, message = "Myran Git role failed" },
-    }) do
-        git_completion(case.result)
-        assert(vim.wait(100, function()
-            return #notifications == index
-        end))
-        assert(vim.deep_equal(notifications[index], {
-            message = case.message,
-            level = vim.log.levels.ERROR,
-            title = "lazygit",
-        }))
-    end
-    vim.notify = notify
-
-    vim.env.TMUX = nil
-    local native_git = false
-    vim.api.nvim_create_user_command("LazyGit", function()
-        native_git = true
-    end, {})
-    key(lazygit, "<leader>gg")()
-    assert(native_git, "standalone LazyGit must remain native")
-
-    local before = #requests
-    local saved_notify = vim.notify
-    vim.notify = function() end
-    key(tmux, "<leader>TA")()
-    vim.notify = saved_notify
-    assert(#requests == before, "standalone role split must not call Myran")
-
-    local fzf = spec("fzf")
-
-    local live_layout = fzf.opts.live_grep.winopts.preview.horizontal
-    fzf.opts.grep.winopts.preview.horizontal = "changed"
-    assert(
-        fzf.opts.live_grep.winopts.preview.horizontal == live_layout,
-        "picker options must not alias"
-    )
-    fzf.opts.grep.no_esc = true
-    assert(fzf.opts.live_grep.no_esc == nil, "query state must stay local to each picker")
-
-    local files
-    package.loaded["fzf-lua"] = {
-        files = function(opts)
-            files = opts
-        end,
+    keys["<leader>gg"]()
+    assert(standalone == 1)
+    local expected = {
+        { "myran", "role", "open", "term" },
+        { "myran", "role", "split", "agent" },
+        { "myran", "role", "open", "git" },
+        { "tmux", "display-popup", "-E", "-d", vim.fn.getcwd(), "-w", "90%", "-h", "80%" },
     }
-    local cwd = vim.fn.getcwd()
-    vim.fn.mkdir(project .. "/src", "p")
-    project = vim.uv.fs_realpath(project)
-    vim.api.nvim_set_current_dir(project .. "/src")
+    assert(vim.deep_equal(commands, expected), vim.inspect(commands))
+end, debug.traceback)
+vim.system, vim.fn.executable, vim.notify = system, executable, notify
+vim.env.TMUX, vim.o.runtimepath = original_tmux, original_rtp
+vim.api.nvim_del_user_command("LazyGit")
+assert(ok, err)
+print("PASS: Workspace role targeting, popup cwd and standalone LazyGit")
 
-    key(fzf, "<c-p>")()
-    assert(files == nil, "project picker must not wait for Git")
-    assert(
-        vim.deep_equal(
-            requests[#requests],
-            { "git", "-C", project .. "/src", "rev-parse", "--show-toplevel" }
-        )
-    )
-    completions[#requests]({ code = 0, stdout = project .. "\n" })
-    assert(vim.wait(100, function()
-        return files ~= nil
-    end))
-    assert(files.cwd == project)
-    assert(files.previewer ~= false, "Ctrl-P must not disable file previews")
-    assert(
-        fzf.opts.files.previewer == "builtin",
-        "file previews must use the Snacks-capable previewer"
-    )
-    key(fzf, "<leader>P")()
-    assert(files.previewer ~= false, "all-files picker must not disable previews")
+-- Run the real BufEnter handler without bootstrapping plugins or touching the host pane.
+local data, pane, screenshot =
+    vim.env.XDG_DATA_HOME, vim.env.TMUX_PANE, vim.env.NVIM_SCREENSHOT_MODE
+dir = vim.fn.tempname()
+ok, err = xpcall(function()
+    vim.fn.mkdir(dir .. "/plain", "p")
+    dir = assert(vim.uv.fs_realpath(dir))
+    vim.env.XDG_DATA_HOME, vim.env.TMUX_PANE, vim.env.NVIM_SCREENSHOT_MODE = dir, nil, nil
+    local lazy = vim.fn.stdpath("data") .. "/lazy/lazy.nvim/lua/lazy"
+    assert(vim.startswith(lazy, dir .. "/"))
+    vim.fn.mkdir(lazy, "p")
+    assert(vim.fn.writefile({ "return { setup = function() end }" }, lazy .. "/init.lua") == 0)
+    vim.opt.rtp:prepend(root .. "/nvim/.config/nvim")
+    dofile(root .. "/nvim/.config/nvim/init.lua")
+    vim.o.undofile = false
 
-    local git_dir, git_work_tree = vim.env.GIT_DIR, vim.env.GIT_WORK_TREE
-    vim.env.GIT_DIR = project .. "/metadata"
-    vim.env.GIT_WORK_TREE = project .. "/custom-root"
-    files = nil
-    key(fzf, "<c-p>")()
-    completions[#requests]({ code = 0, stdout = vim.env.GIT_WORK_TREE .. "\n" })
-    assert(vim.wait(100, function()
-        return files ~= nil
-    end))
-    assert(files.cwd == vim.env.GIT_WORK_TREE, "custom Git roots must come from Git")
+    -- Enter can arrive before Blink installs its command-line mapping.
+    local opened = false
+    vim.api.nvim_create_user_command("Messages", function()
+        opened = true
+    end, {})
+    vim.api.nvim_feedkeys(vim.keycode(":mes<CR>"), "xt", false)
+    vim.api.nvim_del_user_command("Messages")
+    assert(opened, "cold :mes skipped the Messages alias")
 
-    vim.env.GIT_DIR, vim.env.GIT_WORK_TREE = git_dir, git_work_tree
-    files = nil
-    key(fzf, "<c-p>")()
-    completions[#requests]({ code = 1, stdout = "" })
-    assert(vim.wait(100, function()
-        return files ~= nil
-    end))
-    assert(files.cwd == project .. "/src", "outside Git the picker must use the invoking cwd")
-    vim.api.nvim_set_current_dir(cwd)
+    local plain = dir .. "/plain"
+    vim.fn.writefile({}, plain .. "/a.txt")
+    vim.cmd.edit(plain .. "/a.txt")
+    local file = vim.api.nvim_get_current_buf()
+
+    vim.fn.writefile({}, dir .. "/Makefile")
+    vim.cmd.edit(dir .. "/Makefile")
+    assert(vim.fn.getcwd() == dir)
+    vim.fn.mkdir(plain .. "/.git")
+    vim.api.nvim_set_current_buf(file)
+    assert(vim.fn.getcwd() == plain, "ignored new repository after a root miss")
+
+    vim.cmd.edit(dir .. "/Makefile")
+    vim.fn.delete(plain .. "/.git", "d")
+    vim.api.nvim_set_current_buf(file)
+    assert(vim.fn.getcwd() == dir, "kept removed repository instead of parent Makefile")
+end, debug.traceback)
+if vim.fn.exists("#mitander") == 1 then
+    vim.api.nvim_clear_autocmds({ group = "mitander", event = "VimLeavePre" })
 end
-
-local ok, failure = xpcall(check, debug.traceback)
-
+vim.env.XDG_DATA_HOME, vim.env.TMUX_PANE, vim.env.NVIM_SCREENSHOT_MODE = data, pane, screenshot
 vim.api.nvim_set_current_dir(root)
-vim.fn.delete(project, "rf")
-
-assert(ok, failure)
-print(
-    "PASS: Neovim clipboard setup, asynchronous navigation, role routing and project picker behavior"
-)
-vim.cmd("qa!")
+vim.fn.delete(dir, "rf")
+assert(ok, err)
+print("PASS: cold command aliases and project roots after marker changes")

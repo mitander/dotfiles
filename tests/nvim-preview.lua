@@ -5,66 +5,29 @@ package.path = root .. "/nvim/.config/nvim/lua/?.lua;" .. package.path
 local uv = vim.uv
 local plugin = arg[1]
 local config = { address = "127.0.0.1", port = 5500, dynamic_root = true }
-local server = { Server = {}, connecting_clients = {} }
-local preview = {}
-local utils = {}
-local fail_start = false
-local failed_socket
+local function wait_for(predicate, message)
+    assert(vim.wait(2000, predicate, 5), message)
+end
 
-if plugin then
-    vim.opt.rtp:append(plugin)
-    package.path = plugin .. "/lua/?.lua;" .. plugin .. "/lua/?/init.lua;" .. package.path
-    require("livepreview.config").set(config)
-    config = require("livepreview.config").config
-    server = require("livepreview.server")
-    preview = require("livepreview")
-    utils = require("livepreview.utils")
-else
-    -- Minimal upstream API fixture. Lifecycle decisions belong to the adapter,
-    -- while real TCP connections independently observe binds and disconnects.
+if not plugin then
+    -- Inject failures on either side of listen(). Only the plugin handles clients.
+    local server = { Server = {}, connecting_clients = {} }
+    local preview, utils = {}, {}
+    local failure, socket
     function server.Server:start(address, port)
-        self.server = assert(uv.new_tcp())
-        assert(self.server:bind(address, port))
-        if fail_start == "listen" then
-            failed_socket = self.server
+        socket = assert(uv.new_tcp())
+        self.server = socket
+        assert(socket:bind(address, port))
+        if failure == "listen" then
             return nil, "EIO: fixture listen failure"
         end
-        assert(self.server:listen(16, function()
-            local client = assert(uv.new_tcp())
-            self.server:accept(client)
-            client:read_start(function(_, data)
-                if data then
-                    server.connecting_clients[#server.connecting_clients + 1] = client
-                    client:write("HTTP/1.1 101 Switching Protocols\r\n\r\n")
-                else
-                    for i, peer in ipairs(server.connecting_clients) do
-                        if peer == client then
-                            table.remove(server.connecting_clients, i)
-                            break
-                        end
-                    end
-                    client:close()
-                end
-            end)
-        end))
-        if fail_start then
-            failed_socket = self.server
+        assert(socket:listen(16, function() end))
+        if failure == "startup" then
             error("fixture startup failure")
         end
     end
-    function server.Server:stop(callback)
-        for _, client in ipairs(server.connecting_clients) do
-            client:close()
-        end
-        server.connecting_clients = {}
-        self.server:close(callback)
-        if self._watcher then
-            self._watcher:close()
-            self._watcher = nil
-        end
-    end
-    function server.Server:watch_dir()
-        error("unexpected non-native watcher")
+    function server.Server:stop()
+        self.server:close()
     end
     function preview.close()
         if preview.serverObj then
@@ -74,19 +37,56 @@ else
     end
     function preview.start(_, port)
         utils.processes_listening_on_port(port)
-        preview.close()
         preview.serverObj = setmetatable({}, { __index = server.Server })
-        preview.serverObj:start(config.address, port, {})
+        preview.serverObj:start(config.address, port)
         return true
     end
-    utils.processes_listening_on_port = function()
+    function utils.processes_listening_on_port()
         error("automatic ports must not run a shell port query")
     end
     package.loaded["livepreview"] = preview
     package.loaded["livepreview.server"] = server
     package.loaded["livepreview.config"] = { config = config }
     package.loaded["livepreview.utils"] = utils
+    require("mitander.preview").setup({ idle_ms = 50, poll_ms = 5 })
+
+    local notify = vim.notify
+    local ok, err = xpcall(function()
+        for mode, expected in pairs({
+            listen = "Preview listener is not listening",
+            startup = "fixture startup failure",
+        }) do
+            failure = mode
+            local message
+            vim.notify = function(text)
+                message = text
+            end
+            assert(preview.start("preview.md") == false)
+            assert(message and message:find(expected, 1, true), message or expected)
+            assert(preview.serverObj == nil and socket:is_closing(), "listener leaked")
+
+            failure = nil
+            assert(preview.start("preview.md"), "retry failed")
+            assert(socket:is_active() and config.port == socket:getsockname().port)
+            wait_for(function()
+                return preview.serverObj == nil and socket:is_closing()
+            end, "idle preview did not release its listener")
+        end
+    end, debug.traceback)
+    vim.notify = notify
+    preview.close()
+    assert(ok, err)
+    print("PASS: preview startup failure, retry and idle shutdown")
+    return
 end
+
+vim.opt.rtp:append(plugin)
+package.path = plugin .. "/lua/?.lua;" .. plugin .. "/lua/?/init.lua;" .. package.path
+require("livepreview.config").set(config)
+config = require("livepreview.config").config
+local server = require("livepreview.server")
+local preview = require("livepreview")
+local utils = require("livepreview.utils")
 
 local clients = {}
 local blocker = assert(uv.new_tcp())
@@ -96,9 +96,6 @@ local file = directory .. "/preview.md"
 vim.fn.writefile({ "# Preview" }, file)
 local html = directory .. "/preview.html"
 vim.fn.writefile({ "<p>Preview</p>" }, html)
-local function wait_for(predicate, message)
-    assert(vim.wait(2000, predicate, 5), message)
-end
 local function pause(ms)
     vim.wait(ms, function()
         return false
@@ -108,10 +105,8 @@ local function connect(port)
     local client = assert(uv.new_tcp())
     clients[#clients + 1] = client
     local response = ""
-    local connected = false
     client:connect("127.0.0.1", port, function(err)
         assert(not err, err)
-        connected = true
         client:read_start(function(_, data)
             response = response .. (data or "")
         end)
@@ -120,7 +115,7 @@ local function connect(port)
         )
     end)
     wait_for(function()
-        return connected and response:find("101", 1, true)
+        return response:find("HTTP/1.1 101 ", 1, true)
     end, "preview must accept a real WebSocket connection")
     return client
 end
@@ -177,21 +172,14 @@ local function check()
     assert(preview.start(html))
     local explicit = preview.serverObj
     local timer = explicit._mitander_idle_timer
-    -- The fixture does not choose filetype-specific events like upstream does.
-    if not plugin and uv.os_uname().sysname == "Darwin" then
-        explicit.webroot = directory
-        explicit:watch_dir()
-    end
-    local watcher = explicit._watcher
-    if plugin and uv.os_uname().sysname == "Linux" then
+    local watcher = assert(explicit._watcher, "HTML preview must retain its watcher")
+    if uv.os_uname().sysname == "Linux" then
         -- The Linux plugin wraps the native handle in its recursive watcher.
         watcher = assert(watcher.watcher)
     end
     preview.close()
     assert(timer:is_closing(), "explicit close must release the timer")
-    if watcher then
-        assert(watcher:is_closing(), "explicit close must release the HTML watcher")
-    end
+    assert(watcher:is_closing(), "explicit close must release the HTML watcher")
     assert(preview.start(file))
     local replacement = preview.serverObj
     local keepalive = connect(config.port)
@@ -200,45 +188,21 @@ local function check()
     keepalive:close()
     preview.close()
 
-    if plugin then
-        dofile(plugin .. "/plugin/livepreview.lua")
-        dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/markdown.lua")[1].config()
-        config = require("livepreview.config").config
-        local open_browser = utils.open_browser
-        local url
-        utils.open_browser = function(value)
-            url = value
-        end
-        vim.cmd("LivePreview start " .. vim.fn.fnameescape(file))
-        utils.open_browser = open_browser
-        assert(
-            url == ("http://127.0.0.1:%d/preview.md"):format(config.port),
-            "browser URL must use the bound port"
-        )
-        vim.cmd("LivePreview close")
-    else
-        for _, failure in ipairs({
-            { mode = true, message = "fixture startup failure" },
-            { mode = "listen", message = "Preview listener is not listening" },
-        }) do
-            fail_start = failure.mode
-            local notify = vim.notify
-            local message
-            vim.notify = function(text)
-                message = text
-            end
-            local result = preview.start(file)
-            vim.notify = notify
-            assert(result == false and message:find(failure.message, 1, true))
-            assert(
-                preview.serverObj == nil and failed_socket:is_closing(),
-                "failed startup must release its listener"
-            )
-            fail_start = false
-            assert(preview.start(file), "a startup failure must not prevent retry")
-            preview.close()
-        end
+    dofile(plugin .. "/plugin/livepreview.lua")
+    dofile(root .. "/nvim/.config/nvim/lua/mitander/plugins/markdown.lua")[1].config()
+    local open_browser = utils.open_browser
+    local url
+    utils.open_browser = function(value)
+        url = value
     end
+    vim.cmd("LivePreview start " .. vim.fn.fnameescape(file))
+    utils.open_browser = open_browser
+    local port = preview.serverObj.server:getsockname().port
+    assert(
+        url == ("http://127.0.0.1:%d/preview.md"):format(port),
+        "browser URL must use the bound port"
+    )
+    vim.cmd("LivePreview close")
 end
 
 local ok, err = xpcall(check, debug.traceback)
@@ -251,4 +215,4 @@ end
 blocker:close()
 vim.fn.delete(directory, "rf")
 assert(ok, err)
-print("nvim preview lifecycle checks passed" .. (plugin and " (installed plugin)" or ""))
+print("PASS: installed preview clients, browser URL and server cleanup")

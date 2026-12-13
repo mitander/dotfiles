@@ -6,34 +6,11 @@ return {
             add = { text = "▎" },
             change = { text = "▎" },
             delete = { text = "▎" },
-            topdelete = {
-                text = "▎",
-            },
-            changedelete = {
-                text = "▎",
-            },
-        },
-        signcolumn = true,
-        numhl = false,
-        linehl = false,
-        word_diff = false,
-        watch_gitdir = {
-            interval = 1000,
-            follow_files = true,
+            topdelete = { text = "▎" },
+            changedelete = { text = "▎" },
         },
         attach_to_untracked = true,
-        current_line_blame = false,
-        sign_priority = 6,
-        update_debounce = 100,
-        status_formatter = nil,
-        max_file_length = 40000,
-        preview_config = {
-            border = "single",
-            style = "minimal",
-            relative = "cursor",
-            row = 0,
-            col = 1,
-        },
+        preview_config = { border = "single" },
     },
     config = function(_, opts)
         local gitsigns = require("gitsigns")
@@ -54,7 +31,7 @@ return {
                 return
             end
 
-            gitsigns[direction .. "_hunk"]()
+            gitsigns.nav_hunk(direction)
         end
 
         vim.keymap.set("n", "gp", gitsigns.preview_hunk_inline)

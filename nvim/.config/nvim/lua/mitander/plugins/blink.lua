@@ -1,3 +1,4 @@
+local winhighlight = "Normal:Normal,FloatBorder:FloatBorder,CursorLine:Visual,Search:None"
 local kind_icons = {
     Text = "󰊄",
     Method = "󰊕",
@@ -55,8 +56,7 @@ local function should_show_cmdline_menu(ctx)
         return false
     end
 
-    -- Keep routine, complete write/quit commands quiet. This is intentionally
-    -- an exact allowlist: partial and unrelated short commands still complete.
+    -- Suppress the menu for bare commands like :w and :q!, but not their arguments.
     local command = line:match("^([%a]+)!?$")
     return not (command and quiet_cmdline_commands[command:lower()])
 end
@@ -75,7 +75,7 @@ local function complete_cmdline(source, ctx, callback)
         return source:get_completions(ctx, callback)
     end
 
-    -- Ask Ex with a leading dot so directory-only commands and 'wildignore' still apply.
+    -- Ask Ex for dotfiles too so wildignore still applies.
     local hidden = vim.fn.getcompletion(line .. ".", "cmdline", true)
     return source:get_completions(ctx, function(result)
         for _, path in ipairs(hidden) do
@@ -103,12 +103,9 @@ return {
             ["<C-u>"] = { "scroll_documentation_up", "fallback" },
             ["<C-d>"] = { "scroll_documentation_down", "fallback" },
             ["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
-            -- cancel restores the text from before auto_insert previewed an item.
             ["<C-e>"] = { "cancel", "fallback" },
             ["<CR>"] = { "accept", "fallback" },
-            -- Accept the highlighted item, or the first one when nothing is highlighted.
-            -- Inside a snippet, only accept an explicit selection so <Tab> still jumps.
-            -- Accepting a directory inserts its trailing "/", which reopens the menu inside it.
+            -- Tab advances the snippet unless a completion is selected.
             ["<Tab>"] = {
                 function(cmp)
                     if cmp.snippet_active() then
@@ -122,13 +119,10 @@ return {
             ["<S-Tab>"] = { "snippet_backward", "fallback" },
         },
         appearance = {
-            -- Flume styles CmpItem* but not BlinkCmp*. Deprecated upstream; drop it once
-            -- flume links the BlinkCmp groups (that change needs new showcase captures).
+            -- Flume styles the CmpItem* highlight groups.
             use_nvim_cmp_as_default = true,
-            nerd_font_variant = "mono",
         },
         sources = {
-            default = { "lsp", "path", "snippets", "buffer" },
             providers = {
                 cmdline = { override = { get_completions = complete_cmdline } },
                 buffer = {
@@ -140,78 +134,41 @@ return {
                     },
                 },
                 snippets = {
-                    -- After a trigger character such as "/" the keyword is empty and every
-                    -- snippet matches, burying the directory listing.
+                    -- Keep snippets out of directory listings immediately after `/`.
                     min_keyword_length = 1,
-                },
-                path = {
-                    opts = {
-                        trailing_slash = true,
-                        label_trailing_slash = true,
-                    },
                 },
             },
         },
         cmdline = {
-            -- Buffer words are noise when typing Ex commands.
             sources = { "cmdline" },
             keymap = {
-                -- Same as insert mode: accept, and descend when the item is a directory.
-                -- Hidden menu keeps the preset: open it, or complete a lone match.
                 ["<Tab>"] = { "select_and_accept", "show_and_insert_or_accept_single" },
                 ["<C-j>"] = { "select_next", "fallback" },
                 ["<C-k>"] = { "select_prev", "fallback" },
-                -- The cmdline preset does not inherit the top-level <CR> map.
-                -- Accept the highlighted item and execute it in one keypress.
-                -- Mapped and noremap keys never expand abbreviations such as :W or :mes, and
-                -- blink's accept_and_enter feeds a noremap <CR>. <C-]> is the one key that
-                -- expands them, so feed it before executing, with or without a selection.
+                -- Expand abbreviations after accepting a completion. Otherwise keep normal Enter.
                 ["<CR>"] = {
                     function(cmp)
-                        local function enter()
-                            vim.api.nvim_feedkeys(vim.keycode("<C-]><CR>"), "n", false)
-                        end
-                        if not cmp.accept({ callback = enter }) then
-                            enter()
-                        end
-                        return true
+                        return cmp.accept({
+                            callback = function()
+                                vim.api.nvim_feedkeys(vim.keycode("<C-]><CR>"), "n", false)
+                            end,
+                        })
                     end,
+                    "fallback",
                 },
             },
             completion = {
-                -- Cmdline mode has its own defaults (preselect = true) and does not
-                -- inherit completion.list below. Without this, <CR> accepts the first
-                -- candidate instead of running the typed or pasted command.
-                list = {
-                    selection = {
-                        preselect = false,
-                        auto_insert = true,
-                    },
-                },
-                menu = {
-                    auto_show = should_show_cmdline_menu,
-                },
+                -- Run pasted commands as typed instead of accepting the first suggestion.
+                list = { selection = { preselect = false } },
+                menu = { auto_show = should_show_cmdline_menu },
             },
         },
         completion = {
-            list = {
-                selection = {
-                    -- Start unselected. Preview only after explicit menu navigation.
-                    preselect = false,
-                    auto_insert = true,
-                },
-            },
-            accept = {
-                auto_brackets = {
-                    enabled = true,
-                },
-            },
+            list = { selection = { preselect = false } },
             menu = {
                 border = "single",
-                winhighlight = "Normal:Normal,FloatBorder:FloatBorder,CursorLine:Visual,Search:None",
-                scrolloff = 2,
+                winhighlight = winhighlight,
                 draw = {
-                    columns = { { "kind_icon" }, { "label", "label_description", gap = 1 } },
                     components = {
                         kind_icon = {
                             text = function(ctx)
@@ -224,17 +181,8 @@ return {
             documentation = {
                 auto_show = true,
                 auto_show_delay_ms = 200,
-                window = {
-                    border = "single",
-                    winhighlight = "Normal:Normal,FloatBorder:FloatBorder,CursorLine:Visual,Search:None",
-                },
+                window = { border = "single", winhighlight = winhighlight },
             },
-            ghost_text = {
-                enabled = false,
-            },
-        },
-        signature = {
-            enabled = false,
         },
     },
 }

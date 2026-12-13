@@ -1,7 +1,38 @@
+-- Ignore floating windows when deciding whether the sidebar is the last window in its tab.
+local function quit_sidebar(tab)
+    if not vim.api.nvim_tabpage_is_valid(tab) then
+        return
+    end
+    local remaining
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+        if vim.api.nvim_win_get_config(win).relative == "" then
+            if remaining then
+                return
+            end
+            remaining = win
+        end
+    end
+    if not remaining then
+        return
+    end
+    local filetype = vim.bo[vim.api.nvim_win_get_buf(remaining)].filetype
+    if filetype ~= "NvimTree" and filetype ~= "Outline" then
+        return
+    end
+
+    -- Plain :quit still checks for unsaved buffers.
+    local ok, err = pcall(vim.api.nvim_win_call, remaining, function()
+        vim.cmd.quit()
+    end)
+    if not ok then
+        vim.notify(err, vim.log.levels.WARN)
+    end
+end
+
 return {
     {
         "stevearc/oil.nvim",
-        -- Oil owns directory buffers. Startup loading keeps `nvim .` reliable.
+        -- Load Oil early enough to handle `nvim .`.
         lazy = false,
         dependencies = { "nvim-tree/nvim-web-devicons" },
         keys = {
@@ -10,7 +41,6 @@ return {
         config = function(_, opts)
             opts.columns = { { "icon", directory = require("mitander.icons").directory } }
             require("oil").setup(opts)
-            require("mitander.file_browser").setup()
         end,
         opts = {
             win_options = {
@@ -20,19 +50,8 @@ return {
             delete_to_trash = true,
             skip_confirm_for_simple_edits = true,
             keymaps = {
-                ["<CR>"] = {
-                    callback = function()
-                        require("mitander.file_browser").select()
-                    end,
-                    desc = "Open entry",
-                },
                 ["<bs>"] = "actions.parent",
-                ["q"] = {
-                    callback = function()
-                        require("mitander.file_browser").close()
-                    end,
-                    desc = "Close Oil",
-                },
+                ["q"] = "actions.close",
                 ["<C-h>"] = false,
                 ["<C-l>"] = false,
                 ["<C-p>"] = false,
@@ -47,12 +66,33 @@ return {
     {
         "nvim-tree/nvim-tree.lua",
         lazy = true,
+        init = function()
+            vim.api.nvim_create_autocmd("WinClosed", {
+                group = vim.api.nvim_create_augroup("mitander_browser_quit", { clear = true }),
+                callback = function(event)
+                    -- WinClosed fires before removal. Capture the tab now and count windows later.
+                    local tab = vim.api.nvim_win_get_tabpage(assert(tonumber(event.match)))
+                    vim.schedule(function()
+                        quit_sidebar(tab)
+                    end)
+                end,
+            })
+        end,
         dependencies = { "nvim-tree/nvim-web-devicons" },
         keys = {
             {
                 "<C-n>",
                 function()
-                    require("mitander.file_browser").toggle_tree()
+                    local tree = require("nvim-tree.api").tree
+                    if tree.is_visible() then
+                        tree.close()
+                        return
+                    end
+                    tree.open({
+                        path = vim.fn.getcwd(),
+                        find_file = vim.bo.buftype == "" and vim.api.nvim_buf_get_name(0) ~= "",
+                        update_root = false,
+                    })
                 end,
                 desc = "Toggle project tree and reveal current file",
             },
@@ -99,8 +139,7 @@ return {
             }
             require("nvim-tree").setup(opts)
 
-            -- guicursor is global. Hide only the navigation cursor, not the
-            -- command-line cursor when searching or renaming from the tree.
+            -- Restore guicursor when leaving the tree because it applies to all windows.
             local saved_cursor
             local function tree_cursor()
                 if vim.bo.filetype == "NvimTree" then
@@ -115,7 +154,7 @@ return {
             end
             local cursor_group = vim.api.nvim_create_augroup("ProjectTreeCursor", { clear = true })
             local function cursor_highlight()
-                -- A blend-only group has no TUI attribute ID on Neovim 0.12.
+                -- On Neovim 0.12, blend alone has no TUI attribute ID.
                 vim.api.nvim_set_hl(0, "TreeHiddenCursor", { reverse = true, blend = 100 })
             end
             cursor_highlight()
@@ -140,7 +179,7 @@ return {
                 end
                 vim.t.tree_active_path = vim.uv.fs_realpath(path) or path
                 if api.tree.is_visible() then
-                    -- Reveal the accepted buffer, not whatever a picker preview focuses later.
+                    -- Pass the buffer explicitly because picker previews can change focus.
                     api.tree.find_file({ buf = buf, update_root = true })
                 end
             end
@@ -151,8 +190,7 @@ return {
             follow()
         end,
         opts = {
-            -- Oil handles directory buffers. The tree is an on-demand visual map.
-            disable_netrw = false,
+            -- Let Oil handle directories.
             hijack_netrw = false,
             hijack_directories = { enable = false },
             view = { width = 34 },
@@ -175,7 +213,6 @@ return {
                         api.node.navigate.parent(node)
                     end
                 end, { buffer = buffer, desc = "Collapse directory or go to parent" })
-                vim.keymap.set("n", "q", api.tree.close, { buffer = buffer, desc = "Close tree" })
             end,
         },
     },

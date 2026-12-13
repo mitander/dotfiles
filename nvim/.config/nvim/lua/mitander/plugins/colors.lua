@@ -1,17 +1,14 @@
 local dotfiles = vim.env.DOTFILES_DIR or vim.fn.expand("~/dotfiles")
-local flume = dotfiles .. "/themes/flume"
-local schema = "mesa" -- Until the first :FlumeSync.
 
 return {
-    schema = schema,
-    dir = flume,
+    dir = dotfiles .. "/themes/flume",
     name = "flume.nvim",
     lazy = false,
     priority = 1000,
     config = function()
-        pcall(vim.api.nvim_del_augroup_by_name, "mitander_highlight_overrides")
         require("flume").setup({
-            schema = schema,
+            -- Use mesa until the first :FlumeSync.
+            schema = "mesa",
             follow_sync = true,
             dev = true,
             transparent = false,

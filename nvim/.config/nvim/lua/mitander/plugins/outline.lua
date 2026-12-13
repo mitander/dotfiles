@@ -37,8 +37,7 @@ return {
     },
     config = function(_, opts)
         require("outline").setup(opts)
-        -- The pinned renderer uses OutlineDetails for every row. Keep its EOL placement
-        -- and namespace, but use the syntax group Outline assigns to each symbol kind.
+        -- Color labels by symbol kind instead of using OutlineDetails for every row.
         local highlight = require("outline.highlight")
         local icons = require("outline.config").o.symbols.icons
         highlight.details = function(buf, kinds)
@@ -64,13 +63,10 @@ return {
             jump_highlight_duration = false,
         },
         guides = { enabled = false },
-        symbol_folding = {
-            autofold_depth = 1,
-            auto_unfold = { hovered = true, only = false },
-        },
+        symbol_folding = { auto_unfold = { only = false } },
         symbols = {
             icon_fetcher = kind_detail,
-            -- Keep structural kinds, including Markdown headings (reported as String).
+            -- Keep String in the outline because it includes Markdown headings.
             filter = { "Variable", "Parameter", "TypeParameter", exclude = true },
         },
     },

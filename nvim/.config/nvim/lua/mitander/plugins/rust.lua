@@ -1,16 +1,14 @@
 return {
     "mrcjkb/rustaceanvim",
     version = "^9",
-    -- Rustaceanvim is already a lazy filetype plugin. It alone starts rust-analyzer.
+    -- rustaceanvim loads on FileType and starts rust-analyzer itself.
     lazy = false,
     init = function()
-        -- Evaluate completion capabilities only when a Rust buffer loads.
         vim.g.rustaceanvim = function()
             return {
                 tools = { test_executor = "background" },
                 server = {
                     capabilities = require("blink.cmp").get_lsp_capabilities(),
-                    -- Use this editor's PATH rather than discovering a shared server.
                     lspmux = { enable = false },
                     on_attach = function(_, bufnr)
                         local function map(lhs, command, desc)
@@ -26,7 +24,6 @@ return {
                         map("<leader>cm", "expandMacro", "Expand Rust macro")
                     end,
                 },
-                -- Debugger integration is opt-in, not part of ordinary Rust startup.
                 dap = { autoload_configurations = false },
             }
         end

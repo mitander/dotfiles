@@ -1,11 +1,4 @@
-local function picker()
-    return require("fzf-lua")
-end
-
 local function reveal_in_finder(selected, opts)
-    if #selected == 0 then
-        return
-    end
     local command = { "open", "-R" }
     for _, entry in ipairs(selected) do
         local file = require("fzf-lua.path").entry_to_file(entry, opts)
@@ -33,54 +26,54 @@ local function project_files()
     local cwd = vim.fn.getcwd()
     local opts = { no_resume = true, cwd = cwd }
     if vim.fn.executable("git") ~= 1 then
-        picker().files(opts)
+        require("fzf-lua").files(opts)
         return
     end
 
-    -- Let Git resolve worktrees and environment overrides without blocking the editor.
+    -- Ask Git for the root so linked worktrees and GIT_WORK_TREE work too.
     vim.system(
         { "git", "-C", cwd, "rev-parse", "--show-toplevel" },
         { text = true },
-        function(result)
-            vim.schedule(function()
-                if result.code == 0 then
-                    opts.cwd = vim.trim(result.stdout)
-                end
-                picker().files(opts)
-            end)
-        end
+        vim.schedule_wrap(function(result)
+            if result.code == 0 then
+                opts.cwd = result.stdout:gsub("\n$", "")
+            end
+            require("fzf-lua").files(opts)
+        end)
     )
 end
 
-local fd_exists = vim.fn.executable("fd") == 1
+local file_cmd = vim.fn.executable("fd") == 1
+        and "fd --color=never --type f --hidden --follow --exclude .git"
+    or nil
 
 local function all_files()
-    picker().files({
+    require("fzf-lua").files({
         no_resume = true,
-        cmd = fd_exists
-                and "fd --no-ignore --color=never --type f --hidden --follow --exclude .git"
+        cmd = file_cmd and (file_cmd .. " --no-ignore")
             or "rg --files --no-ignore --hidden -g '!.git'",
-        file_ignore_patterns = { ".git/" },
+        file_ignore_patterns = false,
     })
 end
 
--- Picker layouts
-local file_cmd = fd_exists and "fd --color=never --type f --hidden --follow --exclude .git" or nil
-
-local file_picker_winopts = {
-    height = 0.72,
-    width = 0.82,
-    row = 0.50,
-    col = 0.50,
-    title = " Files ",
-}
+local function file_picker(cmd)
+    return {
+        prompt = "Files: ",
+        formatter = "path.filename_first",
+        previewer = "builtin",
+        cmd = cmd,
+        -- The Nix worker can return an empty picker.
+        multiprocess = false,
+        winopts = { height = 0.72, width = 0.82, row = 0.50, col = 0.50, title = " Files " },
+    }
+end
 
 local search_winopts = {
     height = 0.88,
     width = 0.92,
     row = 0.50,
     col = 0.50,
-    title = [[ Search ]],
+    title = " Search ",
     preview = {
         layout = "flex",
         flip_columns = 140,
@@ -90,18 +83,15 @@ local search_winopts = {
     },
 }
 
--- Grep and live grep share query syntax, discovery rules and preview layout.
 local grep_opts = {
     formatter = "path.filename_first",
     winopts = search_winopts,
     rg_glob = true,
     glob_flag = "--glob",
-    -- Use fzf-lua's native `query -- glob` syntax.
     rg_opts = "--hidden --column --line-number --no-heading"
         .. " --color=always --smart-case -g '!{.git,vendor,.vscode,.gitlab,*cache*}/*'",
 }
 
--- Plugin configuration
 return {
     "ibhagwan/fzf-lua",
     cmd = "FzfLua",
@@ -118,63 +108,14 @@ return {
     keys = {
         { "<c-p>", project_files, desc = "Find project files" },
         { "<leader>P", all_files, desc = "Find all files" },
-        {
-            "<c-f>",
-            function()
-                picker().live_grep({ resume = true })
-            end,
-            desc = "Live grep session",
-        },
-        {
-            "<c-b>",
-            function()
-                picker().buffers()
-            end,
-            desc = "Buffers",
-        },
-        {
-            "<leader>h",
-            function()
-                picker().help_tags()
-            end,
-            desc = "Help tags",
-        },
-
-        {
-            "<leader>gs",
-            function()
-                picker().git_status()
-            end,
-            desc = "Git status (modified files)",
-        },
-        {
-            "<leader>gl",
-            function()
-                picker().git_commits()
-            end,
-            desc = "Git log",
-        },
-        {
-            "<leader>gb",
-            function()
-                picker().git_branches()
-            end,
-            desc = "Git branches",
-        },
-        {
-            "<leader>gc",
-            function()
-                picker().git_bcommits()
-            end,
-            desc = "Buffer commits",
-        },
-        {
-            "<leader>p",
-            function()
-                picker().tmux_buffers()
-            end,
-            desc = "Tmux buffers",
-        },
+        { "<c-f>", "<cmd>FzfLua live_grep resume=true<cr>", desc = "Live grep session" },
+        { "<c-b>", "<cmd>FzfLua buffers<cr>", desc = "Buffers" },
+        { "<leader>h", "<cmd>FzfLua help_tags<cr>", desc = "Help tags" },
+        { "<leader>gs", "<cmd>FzfLua git_status<cr>", desc = "Git status" },
+        { "<leader>gl", "<cmd>FzfLua git_commits<cr>", desc = "Git log" },
+        { "<leader>gb", "<cmd>FzfLua git_branches<cr>", desc = "Git branches" },
+        { "<leader>gc", "<cmd>FzfLua git_bcommits<cr>", desc = "Buffer commits" },
+        { "<leader>p", "<cmd>FzfLua tmux_buffers<cr>", desc = "Tmux buffers" },
     },
     opts = {
         fzf_colors = { true },
@@ -220,18 +161,8 @@ return {
                 snacks_image = { enabled = true, render_inline = false },
             },
         },
-        files = {
-            prompt = "Files: ",
-            formatter = "path.filename_first",
-            previewer = "builtin",
-            cmd = file_cmd,
-            -- Keep discovery in-process to avoid an empty picker when the Nix
-            -- Neovim worker fails to load config ("config is nil").
-            multiprocess = false,
-            winopts = vim.deepcopy(file_picker_winopts),
-        },
-        grep = vim.deepcopy(grep_opts),
-        live_grep = vim.deepcopy(grep_opts),
+        files = file_picker(file_cmd),
+        grep = grep_opts,
         git = {
             status = {
                 prompt = "Review> ",
@@ -257,24 +188,24 @@ return {
                     preview = { vertical = "down:75%", horizontal = "right:75%" },
                 },
             },
-            files = {
-                prompt = "Files: ",
-                formatter = "path.filename_first",
-                previewer = "builtin",
-                cmd = "git ls-files --exclude-standard",
-                multiprocess = false,
-                winopts = vim.deepcopy(file_picker_winopts),
-            },
+            files = file_picker("git ls-files --exclude-standard"),
         },
         diagnostics = { icon_padding = " " },
+        -- These are Lua patterns, not globs.
         file_ignore_patterns = {
-            "ttf",
-            "otf",
-            "vendor",
-            ".vscode",
-            ".gitlab/",
-            "*cache*",
-            ".git/",
+            "%.ttf$",
+            "%.otf$",
+            "^vendor/",
+            "/vendor/",
+            "^%.vscode/",
+            "/%.vscode/",
+            "^%.gitlab/",
+            "/%.gitlab/",
+            "^%.git/",
+            "/%.git/",
+            "^%.cache/",
+            "/%.cache/",
+            "__pycache__/",
         },
     },
 
@@ -283,14 +214,6 @@ return {
         opts.dir_icon = require("mitander.icons").directory
         fzf_lua.setup(opts)
 
-        if vim.ui then
-            fzf_lua.register_ui_select({
-                winopts = {
-                    height = 0.30,
-                    width = 0.70,
-                    row = 0.40,
-                },
-            })
-        end
+        fzf_lua.register_ui_select({ winopts = { height = 0.30, width = 0.70, row = 0.40 } })
     end,
 }

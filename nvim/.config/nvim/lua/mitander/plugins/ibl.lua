@@ -4,37 +4,10 @@ return {
     main = "ibl",
     opts = {
         debounce = 100,
-        viewport_buffer = {
-            min = 30,
-        },
-        indent = {
-            char = "▎",
-            tab_char = "▎",
-        },
-        scope = {
-            enabled = false,
-        },
+        indent = { tab_char = "▎" },
+        scope = { enabled = false },
         exclude = {
-            filetypes = {
-                "help",
-                "lazy",
-                "notify",
-                "oil",
-                "qf",
-                "terminal",
-                "trouble",
-                "checkhealth",
-                "man",
-                "lspinfo",
-                "TelescopePrompt",
-                "TelescopeResults",
-                "",
-            },
-            buftypes = {
-                "nofile",
-                "terminal",
-                "quickfix",
-            },
+            filetypes = { "lazy", "notify", "oil", "qf", "terminal", "trouble" },
         },
     },
 }

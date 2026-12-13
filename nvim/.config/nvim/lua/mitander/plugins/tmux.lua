@@ -1,47 +1,12 @@
-local function run_command(command)
-    vim.system(command, { text = true }, function(result)
-        if result.code ~= 0 then
-            vim.schedule(function()
-                vim.notify(
-                    result.stderr or "tmux command failed",
-                    vim.log.levels.ERROR,
-                    { title = "tmux" }
-                )
-            end)
-        end
-    end)
-end
-
-local function run_myran(args)
-    if not vim.env.TMUX then
-        vim.notify("Not inside tmux", vim.log.levels.WARN, { title = "tmux" })
-        return
-    end
-
-    if vim.fn.executable("myran") ~= 1 then
-        vim.notify("myran is not executable", vim.log.levels.ERROR, { title = "tmux" })
-        return
-    end
-
-    local command = { "myran" }
-    vim.list_extend(command, args)
-
-    run_command(command)
-end
-
-local function open_project_role(role)
+local function workspace_role(action, role)
     return function()
-        run_myran({ "role", "open", role, vim.fn.getcwd() })
+        require("mitander.tmux").role(action, role)
     end
 end
 
 local function open_shell_popup()
-    if not vim.env.TMUX then
-        vim.notify("Not inside tmux", vim.log.levels.WARN, { title = "tmux" })
-        return
-    end
-
-    run_command({ "tmux", "display-popup", "-E", "-d", vim.fn.getcwd(), "-w", "90%", "-h", "80%" })
+    local tmux = require("mitander.tmux")
+    tmux.run({ "tmux", "display-popup", "-E", "-d", vim.fn.getcwd(), "-w", "90%", "-h", "80%" })
 end
 
 local directions = {
@@ -59,19 +24,14 @@ local function tmux_navigate(direction)
         return
     end
 
-    if not vim.env.TMUX or not vim.env.TMUX_PANE or vim.fn.executable("tmux") ~= 1 then
+    if not vim.env.TMUX or not vim.env.TMUX_PANE then
         return
     end
 
     local spec = directions[direction]
-    if not spec then
-        return
-    end
-
-    -- Check the edge and select relative to the originating pane in one request.
-    -- No synchronous queries on the editor's keypress path.
+    -- Check the edge and move from the same pane in one tmux request.
     local pane = vim.env.TMUX_PANE
-    run_command({
+    require("mitander.tmux").run({
         "tmux",
         "if-shell",
         "-F",
@@ -97,8 +57,7 @@ return {
             return
         end
 
-        -- Share the current clipboard, not tmux history, through Neovim's provider.
-        -- Literal argv and stdin avoid a shell and keep clipboard text out of commands.
+        -- Share the clipboard, not tmux history.
         vim.g.clipboard = {
             name = "tmux",
             copy = {
@@ -125,17 +84,11 @@ return {
             mode = { "n", "i", "x" },
             desc = "Close window",
         },
-        { "<leader>Te", open_project_role("edit"), desc = "Tmux project nvim window" },
-        { "<leader>Ts", open_project_role("term"), desc = "Tmux project shell window" },
-        { "<leader>Ta", open_project_role("agent"), desc = "Tmux project pi window" },
-        {
-            "<leader>TA",
-            function()
-                run_myran({ "role", "split", "agent", vim.fn.getcwd() })
-            end,
-            desc = "Tmux new pi split",
-        },
-        { "<leader>Tt", open_project_role("tracker"), desc = "Tmux project tasks window" },
+        { "<leader>Te", workspace_role("open", "edit"), desc = "Tmux project nvim window" },
+        { "<leader>Ts", workspace_role("open", "term"), desc = "Tmux project shell window" },
+        { "<leader>Ta", workspace_role("open", "agent"), desc = "Tmux project pi window" },
+        { "<leader>TA", workspace_role("split", "agent"), desc = "Tmux new pi split" },
+        { "<leader>Tt", workspace_role("open", "tracker"), desc = "Tmux project tasks window" },
         { "<leader>Tp", open_shell_popup, desc = "Tmux shell popup" },
         { "<C-h>", navigate("h"), desc = "Tmux navigate left" },
         { "<C-j>", navigate("j"), desc = "Tmux navigate down" },

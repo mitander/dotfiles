@@ -22,7 +22,5 @@ return {
         { "<leader>gm", "<cmd>DiffBanditGitMenu<cr>", desc = "Git workflow menu" },
         { "<leader>gq", "<cmd>DiffBanditClose<cr>", desc = "Close DiffBandit session" },
     },
-    config = function()
-        require("diffbandit").setup()
-    end,
+    opts = {},
 }

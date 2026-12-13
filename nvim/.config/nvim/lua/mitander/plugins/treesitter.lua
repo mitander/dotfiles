@@ -55,7 +55,6 @@ return {
     branch = "main",
     lazy = false,
     build = ":TSUpdate",
-    cmd = { "TSUpdate", "TSInstall", "TSInstallConfigured" },
     dependencies = {
         { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
     },
@@ -63,10 +62,8 @@ return {
         { "<leader>ti", "<cmd>checkhealth nvim-treesitter<cr>", desc = "Treesitter info" },
     },
     config = function()
-        local treesitter = require("nvim-treesitter")
-        treesitter.setup({})
         vim.api.nvim_create_user_command("TSInstallConfigured", function()
-            treesitter.install(languages, { summary = true })
+            require("nvim-treesitter").install(languages, { summary = true })
         end, { desc = "Install configured Treesitter parsers" })
 
         local group = vim.api.nvim_create_augroup("TreesitterStart", { clear = true })
@@ -85,7 +82,6 @@ return {
             end,
         })
 
-        -- The main branch configures behavior only. Mappings use its explicit API.
         require("nvim-treesitter-textobjects").setup({
             select = { lookahead = true },
             move = { set_jumps = true },

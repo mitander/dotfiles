@@ -1,10 +1,8 @@
--- Files and undo
-vim.opt.backup = false
+-- Options
 vim.opt.swapfile = false
 vim.opt.undofile = true
 vim.opt.undodir = os.getenv("HOME") .. "/.vim/tmp/undodir"
 
--- Editing and indentation
 vim.opt.mouse = "a"
 vim.opt.tabstop = 4
 vim.opt.softtabstop = 4
@@ -15,28 +13,20 @@ vim.opt.formatoptions = "rqnlj"
 vim.opt.virtualedit = "block"
 vim.opt.jumpoptions = "stack"
 
--- Search and substitution
 vim.opt.smartcase = true
 vim.opt.ignorecase = true
-vim.opt.hlsearch = true
-vim.opt.incsearch = true
 vim.opt.gdefault = true
 
--- Display and windows
+-- Windows
 vim.opt.splitbelow = true
 vim.opt.splitright = true
 vim.opt.number = true
-vim.opt.relativenumber = false
 vim.opt.termguicolors = true
-vim.opt.ruler = true
 vim.opt.signcolumn = "yes"
 vim.opt.cursorline = true
 vim.opt.scrolloff = 8
-vim.opt.cmdheight = 1
-vim.opt.wrap = true
 vim.opt.breakindent = true
 vim.opt.linebreak = true
-vim.opt.errorbells = false
 vim.opt.showcmd = false
 vim.opt.showmode = false
 vim.opt.shortmess:append("casI")
@@ -52,56 +42,40 @@ vim.opt.fillchars = {
     verthoriz = "╋",
 }
 
--- Timing and performance
 vim.opt.synmaxcol = 300
 vim.opt.updatetime = 200
 vim.opt.timeoutlen = 300
 require("mitander.buffer_limits").setup_treesitter()
 
--- Built-in plugins
-vim.g.loaded_gzip = 1
-vim.g.loaded_zip = 1
-vim.g.loaded_zipPlugin = 1
-vim.g.loaded_tar = 1
-vim.g.loaded_tarPlugin = 1
-vim.g.loaded_getscript = 1
-vim.g.loaded_getscriptPlugin = 1
-vim.g.loaded_vimball = 1
-vim.g.loaded_vimballPlugin = 1
-vim.g.loaded_2html_plugin = 1
-vim.g.loaded_logiPat = 1
-vim.g.loaded_rrhelper = 1
-vim.g.loaded_netrw = 1
-vim.g.loaded_netrwPlugin = 1
-
--- Command shell
--- fzf-lua builds POSIX command strings and spawns sh. Don't inherit Fish quoting.
+-- fzf-lua expects sh quoting, not fish.
 vim.opt.shell = "/bin/sh"
 
--- Command-line shortcuts
+-- Key mappings
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
 vim.keymap.set("n", "q", "<nop>")
 
--- Expand %% to the current file's directory.
+-- Expand %% to the current file's directory or the directory shown in Oil.
 vim.cmd.cabbr({
     args = { "<expr>", "%%", "&filetype == 'oil' ? bufname('%')[6:] : expand('%:p:h')" },
 })
 
--- Accept common write/quit capitalization mistakes.
-for typed, command in pairs({ W = "w", Q = "q", Wq = "wq", wQ = "wq", WQ = "wq" }) do
-    vim.cmd.cnoreabbrev(
-        ("<expr> %s getcmdtype() == ':' && getcmdline() ==# '%s' ? '%s' : '%s'"):format(
-            typed,
-            typed,
-            command,
-            typed
-        )
-    )
+-- Only expand whole Ex commands, never search patterns or arguments.
+local function command_alias(typed, command)
+    vim.keymap.set("ca", typed, function()
+        return vim.fn.getcmdtype() == ":" and vim.fn.getcmdline() == typed and command or typed
+    end, { expr = true })
 end
 
--- Use familiar shell navigation while editing commands.
+for typed, command in pairs({ W = "w", Q = "q", Wq = "wq", wQ = "wq", WQ = "wq" }) do
+    command_alias(typed, command)
+end
+for _, name in ipairs({ "mes", "mess", "messa", "messag", "message", "messages" }) do
+    command_alias(name, "Messages")
+end
+
+-- Bash-style command-line shortcuts
 vim.keymap.set("c", "<c-a>", "<home>")
 vim.keymap.set("c", "<c-b>", "<left>")
 vim.keymap.set("c", "<c-f>", "<right>")
@@ -113,12 +87,18 @@ vim.keymap.set("c", "<esc>b", "<s-left>")
 vim.keymap.set("c", "<esc>f", "<s-right>")
 vim.keymap.set("c", "<esc>d", "<s-right><delete>")
 vim.keymap.set("c", "<c-g>", "<c-c>")
+
 vim.keymap.set("c", "<enter>", function()
     local command_type = vim.fn.getcmdtype()
+    if command_type == ":" then
+        -- Expand abbreviations even before Blink finishes loading.
+        return "<C-]><CR>"
+    end
     if command_type ~= "/" and command_type ~= "?" then
         return "<cr>"
     end
 
+    -- Keep failed searches in history without the error.
     local pattern = vim.fn.getcmdline()
     if pattern == "" then
         return "<cr>"
@@ -135,59 +115,46 @@ vim.keymap.set("c", "<enter>", function()
     return "<cr>"
 end, { expr = true, desc = "Cancel failed searches silently" })
 
--- Editing keybindings
--- Move by displayed lines when wrapping.
+-- Wrapped lines
 vim.keymap.set("n", "j", "gj")
 vim.keymap.set("n", "k", "gk")
 
--- Comment the current line or selection.
 vim.keymap.set("n", "<leader>/", "gcc", { remap = true, silent = true })
 vim.keymap.set("v", "<leader>/", "gc", { remap = true, silent = true })
 
--- Keep the selection while changing indentation.
+-- Keep the selection active for repeated indents.
 vim.keymap.set("v", "<", "<gv")
 vim.keymap.set("v", ">", ">gv")
 vim.keymap.set("v", "<tab>", ">gv")
 vim.keymap.set("v", "<s-tab>", "<gv")
 
--- Clear search highlighting.
 vim.keymap.set("n", "<enter>", vim.cmd.noh)
 
--- Tab navigation
+-- Tabs
 vim.keymap.set("n", "<s-h>", vim.cmd.tabp)
 vim.keymap.set("n", "<s-l>", vim.cmd.tabn)
 vim.keymap.set("n", "<s-q>", vim.cmd.tabc)
 vim.keymap.set("n", "<c-t>", vim.cmd.tabe)
 
--- Build and navigation
 vim.keymap.set("n", "<leader><enter>", vim.cmd.make)
 
--- Keep the cursor centered after jumps.
+-- Cursor position after joins, scrolling and searches
 vim.keymap.set("n", "J", "mzJ`z")
 vim.keymap.set("n", "<c-d>", "<c-d>zz")
 vim.keymap.set("n", "<c-u>", "<c-u>zz")
 vim.keymap.set("n", "n", "nzzzv")
 vim.keymap.set("n", "N", "Nzzzv")
 
--- Toggle the 100-column guide.
 vim.keymap.set("n", "<leader>.", function()
-    -- Neovim's dynamic option accessor supports get(), but its metadata misses this field.
-    ---@diagnostic disable-next-line: undefined-field
-    local columns = vim.opt_local.colorcolumn:get()
-    if #columns > 0 and columns[1] == "100" then
-        vim.opt_local.colorcolumn = ""
-    else
-        vim.opt_local.colorcolumn = "100"
-    end
+    vim.opt_local.colorcolumn = vim.wo.colorcolumn:match("^[^,]+") == "100" and "" or "100"
 end, { desc = "Toggle colorcolumn" })
 
--- Start a substitution for the word under the cursor.
+-- Prefill the replacement with the word under the cursor.
 vim.keymap.set("n", "<leader>rw", [[*N:s//<c-r>=expand("<cword>")<enter>]])
 
--- Startup and welcome
 local group = vim.api.nvim_create_augroup("mitander", { clear = true })
 
--- Show a calm welcome without changing the editing buffer or its window options.
+-- Welcome message
 local welcome_messages = {
     "slow down and make the small thing work",
     "boring code is a kindness",
@@ -253,7 +220,7 @@ local function show_welcome()
         { "InsertEnter", "CmdlineEnter", "BufLeave", "WinLeave", "BufWipeout" },
         {
             group = group,
-            buffer = source_buf,
+            buf = source_buf,
             once = true,
             callback = dismiss_welcome,
         }
@@ -285,18 +252,8 @@ vim.api.nvim_create_autocmd("VimEnter", {
     callback = show_welcome,
 })
 
--- Buffer and window behavior
--- Reset paste mode after leaving insert mode.
-vim.api.nvim_create_autocmd({ "InsertLeave" }, {
-    group = group,
-    pattern = "*",
-    callback = function()
-        vim.opt.paste = false
-    end,
-})
-
--- Keep four-space indentation for these filetypes.
-vim.api.nvim_create_autocmd({ "FileType" }, {
+-- Autocommands
+vim.api.nvim_create_autocmd("FileType", {
     group = group,
     pattern = { "zig", "go", "rust", "c", "cpp" },
     callback = function()
@@ -305,17 +262,15 @@ vim.api.nvim_create_autocmd({ "FileType" }, {
     end,
 })
 
--- Hide line numbers in terminal buffers.
-vim.api.nvim_create_autocmd({ "TermOpen" }, {
+vim.api.nvim_create_autocmd("TermOpen", {
     group = group,
-    pattern = "*",
     callback = function()
         vim.opt_local.relativenumber = false
         vim.opt_local.number = false
     end,
 })
 
--- Keep the tree's current file visible when focus returns to the editor.
+-- Keep the current file highlighted when the tree loses focus.
 vim.api.nvim_create_autocmd({ "VimEnter", "WinEnter", "BufWinEnter" }, {
     group = group,
     callback = function()
@@ -330,9 +285,7 @@ vim.api.nvim_create_autocmd("WinLeave", {
     end,
 })
 
--- Project directory
--- Cache root discovery for each file.
-local root_cache = {}
+-- Project root
 vim.api.nvim_create_autocmd("BufEnter", {
     group = group,
     callback = function()
@@ -345,59 +298,37 @@ vim.api.nvim_create_autocmd("BufEnter", {
             return
         end
 
-        if root_cache[path] == nil then
-            root_cache[path] = vim.fs.root(path, { ".git", "Makefile" }) or false
-        end
-
-        if root_cache[path] then
-            vim.api.nvim_set_current_dir(root_cache[path])
+        local root = vim.fs.root(path, { ".git", "Makefile" })
+        if root then
+            vim.api.nvim_set_current_dir(root)
         end
     end,
 })
 
--- Tmux navigation
--- Claim pane navigation for nested editors such as `git commit`. Dedicated edit
--- panes are already identified by their workspace role; this covers editors
--- launched from ordinary shell panes without adding work to the keypress path.
-local function set_tmux_navigation(owned)
-    if not vim.env.TMUX_PANE or vim.fn.executable("tmux") ~= 1 then
-        return
-    end
+-- During `git commit`, tmux can see git instead of nvim as the foreground command.
+vim.api.nvim_create_autocmd({ "VimEnter", "VimLeavePre" }, {
+    group = group,
+    callback = function(event)
+        local pane = vim.env.TMUX_PANE
+        if not pane or vim.fn.executable("tmux") ~= 1 then
+            return
+        end
 
-    local command
-    if owned then
-        command = {
+        local entering = event.event == "VimEnter"
+        vim.fn.system({
             "tmux",
             "set-option",
-            "-pq",
+            entering and "-pq" or "-pu",
             "-t",
-            vim.env.TMUX_PANE,
+            pane,
             "@workspace_navigation",
-            "application",
-        }
-    else
-        command = { "tmux", "set-option", "-pu", "-t", vim.env.TMUX_PANE, "@workspace_navigation" }
-    end
-
-    vim.fn.system(command)
-end
-
-vim.api.nvim_create_autocmd("VimEnter", {
-    group = group,
-    callback = function()
-        set_tmux_navigation(true)
+            entering and "application" or nil,
+        })
     end,
 })
 
-vim.api.nvim_create_autocmd("VimLeavePre", {
-    group = group,
-    callback = function()
-        set_tmux_navigation(false)
-    end,
-})
-
--- Plugin loading
--- Restart Neovim after configuration changes. Plugin setup is not safely reloadable.
+-- Plugins
+-- Restart Neovim rather than sourcing this file twice.
 local lazy_path = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 local lazy_init = lazy_path .. "/lua/lazy/init.lua"
 if not vim.uv.fs_stat(lazy_init) then
@@ -423,12 +354,14 @@ require("lazy").setup({
     performance = {
         rtp = {
             disabled_plugins = {
+                -- Oil handles directories. Neovim 0.13 split out dir and renamed zipPlugin.
+                "netrwPlugin",
+                "dir",
                 "gzip",
                 "tarPlugin",
-                "tohtml",
-                "tutor",
                 "zipPlugin",
-                "netrwPlugin",
+                "zip",
+                "tutor",
             },
         },
     },

@@ -73,11 +73,8 @@ local function make_opts()
                 },
                 {
                     function()
-                        local clients = vim.lsp.get_clients({ bufnr = 0 })
-                        if next(clients) == nil then
-                            return ""
-                        end
-                        return clients[1].name
+                        local client = vim.lsp.get_clients({ bufnr = 0 })[1]
+                        return client and client.name or ""
                     end,
                     icon = "",
                     color = function()

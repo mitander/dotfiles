@@ -1,9 +1,6 @@
--- fidget owns vim.notify, so notifications skip the native message history, and fidget's own
--- history drops levels below its filter, skips LSP progress and is unordered. Log everything
--- that reaches fidget here so :Messages can show it next to the native history.
 local notify_log = {}
 local notify_log_size = 500
--- Entries by group and key, so repeated updates (LSP progress) replace one line.
+-- Reuse one log entry per LSP progress task.
 local keyed_entries = {}
 
 local level_names = {}
@@ -53,24 +50,9 @@ local function record(msg, level, opts)
     end
 end
 
-local function log_notifications()
-    local notification = require("fidget.notification")
-    local notify = notification.notify
-    local function logged_notify(msg, level, opts)
-        pcall(record, msg, level, opts)
-        return notify(msg, level, opts)
-    end
-    -- LSP progress calls notification.notify; vim.notify and fidget.notify hold the original.
-    notification.notify = logged_notify
-    require("fidget").notify = logged_notify
-    if vim.notify == notify then
-        vim.notify = logged_notify
-    end
-end
-
 local function open_messages()
     local lines = { "# Notifications" }
-    local highlights = {}
+    local highlights = { [0] = "Title" }
 
     for _, entry in ipairs(notify_log) do
         local header = entry.time .. " " .. (level_names[entry.level] or tostring(entry.level))
@@ -81,9 +63,7 @@ local function open_messages()
         end
         for i, line in ipairs(vim.split(entry.message, "\n", { trimempty = true })) do
             table.insert(lines, (i == 1 and header .. "  " or "    ") .. line)
-            if level_highlights[entry.level] then
-                table.insert(highlights, { #lines - 1, level_highlights[entry.level] })
-            end
+            highlights[#lines - 1] = level_highlights[entry.level]
         end
     end
     if #notify_log == 0 then
@@ -91,6 +71,7 @@ local function open_messages()
     end
 
     table.insert(lines, "")
+    highlights[#lines] = "Title"
     table.insert(lines, "# Messages")
     local messages = vim.split(vim.fn.execute("messages"), "\n", { trimempty = true })
     vim.list_extend(lines, #messages > 0 and messages or { "(none)" })
@@ -106,13 +87,8 @@ local function open_messages()
     vim.wo.wrap = true
 
     local ns = vim.api.nvim_create_namespace("mitander_messages")
-    for _, hl in ipairs(highlights) do
-        vim.api.nvim_buf_set_extmark(buf, ns, hl[1], 0, { line_hl_group = hl[2] })
-    end
-    for i, line in ipairs(lines) do
-        if line:match("^# ") then
-            vim.api.nvim_buf_set_extmark(buf, ns, i - 1, 0, { line_hl_group = "Title" })
-        end
+    for row, group in pairs(highlights) do
+        vim.api.nvim_buf_set_extmark(buf, ns, row, 0, { line_hl_group = group })
     end
 
     vim.cmd("normal! G")
@@ -126,40 +102,29 @@ return {
         vim.api.nvim_create_user_command("Messages", open_messages, {
             desc = "Show notifications and messages",
         })
-        -- Typed :mes[sages] opens the combined view. :execute 'messages' stays native.
-        for _, name in ipairs({ "mes", "mess", "messa", "messag", "message", "messages" }) do
-            vim.cmd(
-                ("cnoreabbrev <expr> %s getcmdtype() == ':' && getcmdline() ==# '%s' ? 'Messages' : '%s'"):format(
-                    name,
-                    name,
-                    name
-                )
-            )
-        end
     end,
     opts = function()
+        local notification = require("fidget.notification")
+        local redirect = notification.options.redirect
         return {
             notification = {
                 override_vim_notify = true,
+                -- Record notifications for :Messages before Fidget filters them.
+                redirect = function(msg, level, opts)
+                    pcall(record, msg, level, opts)
+                    return redirect and redirect(msg, level, opts)
+                end,
                 configs = {
-                    default = vim.tbl_extend(
-                        "force",
-                        require("fidget.notification").default_config,
-                        {
-                            name = false,
-                            icon = false,
-                            debug_annote = "",
-                            info_annote = "",
-                            warn_annote = "",
-                            error_annote = "",
-                        }
-                    ),
+                    default = vim.tbl_extend("force", notification.default_config, {
+                        name = false,
+                        icon = false,
+                        debug_annote = "",
+                        info_annote = "",
+                        warn_annote = "",
+                        error_annote = "",
+                    }),
                 },
             },
         }
-    end,
-    config = function(_, opts)
-        require("fidget").setup(opts)
-        log_notifications()
     end,
 }
