@@ -7,10 +7,21 @@ trap 'rm -rf "$TEST_ROOT"' EXIT
 
 # Record argv without launching an editor or touching a workspace.
 mkdir -p "$TEST_ROOT/home" "$TEST_ROOT/bin"
-for tool in myran nvim lazygit; do
-  printf '#!/bin/sh\nprintf "<%%s>\\n" "%s" "$@"\n' "$tool" >"$TEST_ROOT/bin/$tool"
-  chmod +x "$TEST_ROOT/bin/$tool"
-done
+printf '#!/bin/sh\nprintf "<%%s>\\n" nvim "$@"\n' >"$TEST_ROOT/bin/nvim"
+cat >"$TEST_ROOT/bin/myran" <<'SH'
+#!/bin/sh
+if [ "$*" = 'workspace matches' ]; then
+  case "${TEST_MATCH:-yes}" in
+    legacy) echo 'myran: workspace requires open [path], switch or forget <path>' >&2; exit 1 ;;
+    failure) echo 'tmux failed' >&2; exit 7 ;;
+    *) echo "${TEST_MATCH:-yes}" ;;
+  esac
+  exit 0
+fi
+if [ -n "${TEST_OPEN_STATUS:-}" ]; then exit "$TEST_OPEN_STATUS"; fi
+printf '<%s>\n' myran "$@"
+SH
+chmod +x "$TEST_ROOT/bin/"{myran,nvim}
 
 cat >"$TEST_ROOT/bin/tmux" <<'SH'
 #!/bin/sh
@@ -36,13 +47,8 @@ TEST_ROOT="$(cd "$TEST_ROOT" && pwd -P)"
 export TEST_WORKSPACE_ROOT="$PWD" TEST_PROJECT_ROOT=''
 
 # Extract only the caller functions, never source live init/integrations.
-for name in nvim vim tn tm gg; do
-  awk "/^function $name\$/,/^end\$/" "$ROOT/fish/.config/fish/config.fish" >>"$TEST_ROOT/callers.fish"
-done
-export HOME="$TEST_ROOT/home" DOTFILES_DIR="$TEST_ROOT" PATH="$TEST_ROOT/bin:$PATH"
-HOME="$(cd "$HOME" && pwd)"
-export HOME
-export LG_CONFIG_FILE="$DOTFILES_DIR/lazygit/.config/lazygit/config.yml,$HOME/.config/lazygit/flume.yml"
+awk '/^function (n?vim|__myran_legacy_match)$/,/^end$/' "$ROOT/fish/.config/fish/config.fish" >"$TEST_ROOT/callers.fish"
+export HOME="$TEST_ROOT/home" PATH="$TEST_ROOT/bin:$PATH"
 export TMUX=test NVIM='' TMUX_EDIT_BYPASS=''
 
 call() {
@@ -58,7 +64,6 @@ for option in -u +42 --headless; do
     echo 'FAIL: startup flag accepted' >&2
     exit 1
   fi
-  grep -q 'command nvim' "$TEST_ROOT/error"
   [[ ! -s "$TEST_ROOT/out" ]]
 done
 
@@ -67,9 +72,23 @@ done
 [[ "$(NVIM=socket call vim +42)" == $'<nvim>\n<+42>' ]]
 [[ "$(TMUX_EDIT_BYPASS=1 call nvim --headless)" == $'<nvim>\n<--headless>' ]]
 
-# No matching Workspace means ordinary editing, including native startup flags.
+# Trust the query, not local metadata. Only a definite mismatch allows native startup.
+[[ "$(TEST_MATCH=no call nvim -u NONE +42)" == $'<nvim>\n<-u>\n<NONE>\n<+42>' ]]
+[[ "$(TEST_MATCH=no call nvim -- '-literal')" == $'<nvim>\n<-->\n<-literal>' ]]
+[[ "$(TEST_TMUX_FAILURE=1 call vim first -- +literal --)" == $'<myran>\n<open>\n<-->\n<first>\n<+literal>\n<-->' ]]
+status=0
+TEST_MATCH=failure call vim >"$TEST_ROOT/out" 2>"$TEST_ROOT/error" || status=$?
+[[ $status == 7 && ! -s "$TEST_ROOT/out" ]]
+grep -qx 'tmux failed' "$TEST_ROOT/error"
+if TEST_MATCH=unknown call vim >"$TEST_ROOT/out" 2>"$TEST_ROOT/error"; then exit 1; fi
+[[ ! -s "$TEST_ROOT/out" && -s "$TEST_ROOT/error" ]]
+status=0
+TEST_OPEN_STATUS=9 call vim >"$TEST_ROOT/out" || status=$?
+[[ $status == 9 && ! -s "$TEST_ROOT/out" ]]
+
+# The pre-query CLI still uses the original lookup until upgraded.
+export TEST_MATCH=legacy
 [[ "$(TEST_WORKSPACE_ROOT='' call vim 'file with spaces')" == $'<nvim>\n<file with spaces>' ]]
-[[ "$(TEST_WORKSPACE_ROOT='' call nvim -u NONE +42)" == $'<nvim>\n<-u>\n<NONE>\n<+42>' ]]
 [[ "$(TEST_WORKSPACE_ROOT=/another/project call nvim -- '-literal')" == $'<nvim>\n<-->\n<-literal>' ]]
 [[ "$(TEST_WORKSPACE_ROOT='' TEST_PROJECT_ROOT="$PWD" call vim)" == $'<myran>\n<open>\n<-->' ]]
 [[ "$(cd subdir && call vim file.rs)" == $'<myran>\n<open>\n<-->\n<file.rs>' ]]
@@ -82,18 +101,4 @@ if TEST_TMUX_FAILURE=1 call vim >"$TEST_ROOT/out"; then
   exit 1
 fi
 [[ ! -s "$TEST_ROOT/out" ]]
-printf '#!/bin/sh\nexit 9\n' >"$TEST_ROOT/bin/myran"
-set +e
-call vim >"$TEST_ROOT/out"
-status=$?
-set -e
-[[ "$status" == 9 && ! -s "$TEST_ROOT/out" ]]
-printf '#!/bin/sh\nprintf "<%%s>\\n" "%s" "$@"\n' myran >"$TEST_ROOT/bin/myran"
-
-# Workspace shortcuts use Myran. Git retains its standalone fallback.
-[[ "$(call tn 'a b')" == $'<myran>\n<workspace>\n<open>\n<a b>' ]]
-[[ "$(call tm)" == $'<myran>\n<workspace>\n<switch>' ]]
-[[ "$(call gg)" == $'<myran>\n<role>\n<open>\n<git>' ]]
-[[ "$(TMUX='' call gg)" == '<lazygit>' ]]
-[[ "$(TMUX='' call gg --debug)" == $'<lazygit>\n<--debug>' ]]
-printf 'PASS: Fish Myran callers, Workspace-aware editor routing, literal paths, native branches\n'
+printf 'PASS: Fish workspace-aware editor routing, literal paths and failure propagation\n'

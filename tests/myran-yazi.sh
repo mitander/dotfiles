@@ -32,13 +32,12 @@ exit "${TEST_MYRAN_STATUS:-0}"
 SH
 chmod +x "$TEST_ROOT/bin/"*
 
-# Browsing cwd must never become Project identity. Preserve argv and retained terminal identity.
+# Myran needs both the browsing cwd and the original Workspace, with selections untouched.
 "$MYRAN_YAZI_SCRIPT"
 printf '%s\0' "$TEST_WORKSPACE" "$TEST_WORKSPACE" >"$TEST_ROOT/expected-launch"
 cmp "$TEST_ROOT/expected-launch" "$TEST_ROOT/launched"
-printf '%s\0' "$TEST_WORKSPACE" "$TMUX" "$TMUX_PANE" retained open -- \
-  "$TEST_ROOT/elsewhere/sp ace-λ;\$(touch INJECTED)*.rs" \
-  "$TEST_ROOT/elsewhere/-leading.rs" "$TEST_ROOT/outside.rs" >"$TEST_ROOT/expected-open"
+printf '%s\0' "$TEST_ROOT/elsewhere" "$TMUX" "$TMUX_PANE" retained open-in-workspace "$TEST_WORKSPACE" -- \
+  "sp ace-λ;\$(touch INJECTED)*.rs" '-leading.rs' "$TEST_ROOT/outside.rs" >"$TEST_ROOT/expected-open"
 cmp "$TEST_ROOT/expected-open" "$TEST_ROOT/opened"
 [[ ! -e "$TEST_ROOT/elsewhere/INJECTED" ]]
 
@@ -54,6 +53,7 @@ if TEST_MYRAN_STATUS=23 "$MYRAN_YAZI_SCRIPT"; then exit 1; else [[ $? == 23 ]]; 
 for variable in TMUX TMUX_PANE MYRAN_TMUX_SERVER_ID; do
   if env -u "$variable" "$MYRAN_YAZI_SCRIPT" >"$TEST_ROOT/out" 2>&1; then exit 1; fi
 done
-if "$MYRAN_YAZI_SCRIPT" --open >"$TEST_ROOT/out" 2>&1; then exit 1; fi
+if MYRAN_YAZI_ROOT="$TEST_WORKSPACE" "$MYRAN_YAZI_SCRIPT" --open >"$TEST_ROOT/out" 2>&1; then exit 1; fi
+if env -u MYRAN_YAZI_ROOT "$MYRAN_YAZI_SCRIPT" --open file >"$TEST_ROOT/out" 2>&1; then exit 1; fi
 if TEST_WORKSPACE='' "$MYRAN_YAZI_SCRIPT" >"$TEST_ROOT/out" 2>&1; then exit 1; fi
 printf '%s\n' 'myran-yazi: passed'

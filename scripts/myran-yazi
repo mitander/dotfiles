@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Browse in an ordinary Workspace window. Only text edits return to Myran.
+# Browse in an ordinary Workspace window. Enter opens selections in its editor.
 set -euo pipefail
 
 fail() {
@@ -13,16 +13,8 @@ fail() {
 if [[ ${1:-} == --open ]]; then
   shift
   [[ $# -gt 0 && ${MYRAN_YAZI_ROOT:-} == /* ]] || fail 'Missing Yazi selection or launching Workspace.'
-  paths=()
-  for path in "$@"; do
-    case "$path" in
-    /*) paths+=("$path") ;;
-    *) paths+=("$PWD/$path") ;;
-    esac
-  done
-  # Yazi changes cwd while browsing. Preserve literal paths before restoring Project context.
-  cd -- "$MYRAN_YAZI_ROOT"
-  exec myran open -- "${paths[@]}"
+  # Keep the browsing cwd for relative selections. The launch root pins the Workspace.
+  exec myran open-in-workspace "$MYRAN_YAZI_ROOT" -- "$@"
 fi
 
 [[ $# == 0 ]] || fail 'Usage: myran-yazi [--open FILE...]'

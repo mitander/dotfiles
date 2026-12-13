@@ -1,14 +1,13 @@
-# Environment and shell paths
+# paths
 set -q DOTFILES_DIR; or set -gx DOTFILES_DIR "$HOME/dotfiles"
 
 if test -x /opt/homebrew/bin/brew
     if not set -q HOMEBREW_PREFIX; or not contains -- /opt/homebrew/bin $PATH
-        # Initialize Homebrew before applying Nix PATH priority.
         eval (/opt/homebrew/bin/brew shellenv fish)
     end
 end
 
-# Keep the Home Manager profile ahead of host packages.
+# prefer Nix over Homebrew
 for nix_bin in /nix/var/nix/profiles/default/bin $HOME/.nix-profile/bin
     if test -d $nix_bin
         while set -l path_index (contains -i -- $nix_bin $PATH)
@@ -19,86 +18,98 @@ for nix_bin in /nix/var/nix/profiles/default/bin $HOME/.nix-profile/bin
 end
 set -gx PATH $PATH
 
-# Editor routing
-function nvim
-    if test -n "$TMUX"; and test -z "$NVIM"; and test -z "$TMUX_EDIT_BYPASS"
-        # Myran's project identity is the nearest .git ancestor, or the cwd.
-        set -l project_root (path resolve -- .)
-        set -l ancestor "$project_root"
-        while true
-            if test -e "$ancestor/.git"
-                set project_root "$ancestor"
-                break
-            end
-            test "$ancestor" = /; and break
-            set ancestor (path dirname -- "$ancestor")
-        end
-
-        # Read session options explicitly, never inherited pane/window metadata.
-        set -l target
-        if test -n "$TMUX_PANE"
-            set target -t "$TMUX_PANE"
-        end
-        set -l session (command tmux display-message -p $target '#{session_id}')
+# nvim
+# Remove this compatibility lookup once all hosts have `myran workspace matches`.
+function __myran_legacy_match
+    set -l target
+    test -n "$TMUX_PANE"; and set target -t "$TMUX_PANE"
+    set -l session (command tmux display-message -p $target '#{session_id}')
+    or return $status
+    set -l root (command tmux show-options -qv -t "$session" @workspace_root)
+    or return $status
+    if test -z "$root"
+        set root (command tmux show-options -qv -t "$session" @project_root)
         or return $status
-        set -l workspace_root (command tmux show-options -qv -t "$session" @workspace_root)
-        or return $status
-        if test -z "$workspace_root"
-            set workspace_root (command tmux show-options -qv -t "$session" @project_root)
-            or return $status
-        end
-        if test "$workspace_root" != "$project_root"
-            command nvim $argv
-            return $status
-        end
-
-        set -l paths
-        set -l literal 0
-
-        for arg in $argv
-            if test $literal = 0; and test "$arg" = --
-                set literal 1
-                continue
-            end
-            if test $literal = 0; and string match -qr '^[+-]' -- "$arg"
-                echo 'Use command nvim for startup flags or +commands (myran open accepts paths only).' >&2
-                return 2
-            end
-            set -a paths "$arg"
-        end
-
-        myran open -- $paths
-    else
-        command nvim $argv
     end
+
+    set -l cwd (path resolve -- .)
+    or return $status
+    set -l project "$cwd"
+    while not test -e "$project/.git"
+        if test "$project" = /
+            set project "$cwd"
+            break
+        end
+        set project (path dirname -- "$project")
+        or return $status
+    end
+    test "$root" = "$project"; and echo yes; or echo no
+end
+
+function nvim
+    if test -z "$TMUX"; or test -n "$NVIM"; or test -n "$TMUX_EDIT_BYPASS"
+        command nvim $argv
+        return $status
+    end
+
+    set -l matched (command myran workspace matches 2>&1)
+    set -l result $status
+    if test $result -ne 0
+        if test $result -ne 1; or test "$matched" != 'myran: workspace requires open [path], switch or forget <path>'
+            printf '%s\n' $matched >&2
+            return $result
+        end
+        set matched (__myran_legacy_match)
+        or return $status
+    end
+    if test "$matched" = no
+        command nvim $argv
+        return $status
+    end
+    if test "$matched" != yes
+        echo 'Unexpected response from myran workspace matches.' >&2
+        return 1
+    end
+
+    set -l paths
+    set -l literal 0
+    for arg in $argv
+        if test $literal = 0; and test "$arg" = --
+            set literal 1
+            continue
+        end
+        if test $literal = 0; and string match -qr '^[+-]' -- "$arg"
+            echo 'Use command nvim for startup flags or +commands (myran open accepts paths only).' >&2
+            return 2
+        end
+        set -a paths "$arg"
+    end
+    command myran open -- $paths
 end
 
 function vim
     nvim $argv
 end
 
-# Configuration reload
+# reload
 alias so 'source "$XDG_CONFIG_HOME/fish/config.fish"'
 
 function dotfiles
     command dotfiles $argv
-    set -l dotfiles_status $status
+    or return
+    contains -- "$argv[1]" reload apply; or return 0
 
-    if test $dotfiles_status = 0; and test (count $argv) -eq 1; and contains -- $argv[1] reload apply
-        set -l config_home "$HOME/.config"
-        set -q XDG_CONFIG_HOME; and set config_home "$XDG_CONFIG_HOME"
-        # Match startup order without rerunning unrelated conf.d initialization.
-        for fragment in flume.fish flume-tools.fish
-            if test -f "$config_home/fish/conf.d/$fragment"
-                source "$config_home/fish/conf.d/$fragment"
-            end
-        end
-        source "$config_home/fish/config.fish"
+    # reload the theme without running all of conf.d again
+    set -l fish_dir ~/.config/fish
+    set -q XDG_CONFIG_HOME; and set fish_dir "$XDG_CONFIG_HOME/fish"
+    for fragment in "$fish_dir"/conf.d/{flume,flume-tools}.fish
+        test -f "$fragment"; and source "$fragment"
     end
-    return $dotfiles_status
+    source "$fish_dir/config.fish"
+    return 0
 end
 
-# Command aliases
+# aliases
 alias :q exit
 if command -q tree
     alias tree "tree --gitignore"
@@ -116,7 +127,7 @@ alias l "ls -l"
 alias la "ls -a"
 alias lla "ls -la"
 
-# Workspaces
+# tmux
 function tn
     myran workspace open $argv
 end
@@ -126,8 +137,7 @@ function tm
 end
 alias tls "tmux ls"
 
-# Flume exports base,theme at startup. Give our renderer precedence while keeping
-# Flume's GUI colors and leaving unrelated caller-supplied config lists alone.
+# lazygit: only append to Flume's default config list
 set -l lg_dir "$HOME/.config/lazygit"
 set -q XDG_CONFIG_HOME; and set lg_dir "$XDG_CONFIG_HOME/lazygit"
 set -l lg_files (string split , -- "$LG_CONFIG_FILE")
@@ -140,7 +150,7 @@ if test (count $lg_files) -eq 2; and test "$lg_files[1]" = "$lg_dir/config.yml";
     end
 end
 
-# Git
+# git
 function gg
     if test -n "$TMUX"
         myran role open git $argv
@@ -168,7 +178,7 @@ alias gr "git rebase -i"
 alias ge "git commit --amend --no-edit"
 alias gx "git commit --no-verify"
 
-# Docker
+# docker
 alias dc docker-compose
 alias dcd "docker-compose down"
 alias dcu "docker-compose up"
@@ -176,24 +186,23 @@ alias dl "docker logs"
 alias dps "docker ps"
 alias dpp "docker-compose pull --parallel"
 
-# Interactive behavior
-# Set the X11 keyboard repeat rate on Linux.
+# keyboard repeat
 if status is-interactive; and test -n "$DISPLAY"; and command -q xset; and test (uname) = Linux
     xset r rate 275 40
 end
 
 set fish_greeting
 
+# vi bindings
 if status is-interactive
     fish_vi_key_bindings
 end
 
 function fish_mode_prompt
-    # The prompt already shows the editing context. Hide the extra mode indicator.
+    # hide the mode indicator
 end
 
-# Prompt metadata shares the pager's readable secondary UI ink. Without a theme,
-# keep the terminal foreground instead of guessing that ANSI bright black is readable.
+# prompt
 function __dotfiles_prompt_metadata_color
     set_color normal
     if set -q fish_pager_color_description[1]
@@ -201,7 +210,6 @@ function __dotfiles_prompt_metadata_color
     end
 end
 
-# Prompt
 function fish_prompt
     set -l last_status $status
 
@@ -211,10 +219,7 @@ function fish_prompt
     echo -n (prompt_pwd)
 
     set_color normal
-    set -l branch_output (fish_git_prompt)
-    set branch_output (string replace -r '\(' '[' -- $branch_output)
-    set branch_output (string replace -r '\)' ']' -- $branch_output)
-    echo -n $branch_output
+    fish_git_prompt ' [%s]'
     set_color normal
     echo -n " "
 
@@ -232,8 +237,7 @@ function fish_right_prompt
     set_color normal
 end
 
-# Shared history
-# Keep commands available across panes.
+# sync history between panes
 set -gx fish_history default
 function fish_preexec --on-event fish_preexec
     history merge
@@ -243,35 +247,29 @@ function fish_postexec --on-event fish_postexec
     history save
 end
 
-# Pane navigation
-# Let terminal applications claim pane navigation keys.
+# tmux pane navigation
 function __workspace_navigation_set
     test -n "$TMUX_PANE"; or return
     command -q tmux; or return
     command tmux set-option -pq -t "$TMUX_PANE" @workspace_navigation application
 end
 
-function __workspace_navigation_clear
+function __workspace_navigation_postexec --on-event fish_postexec
     test -n "$TMUX_PANE"; or return
     command -q tmux; or return
     command tmux set-option -pu -t "$TMUX_PANE" @workspace_navigation >/dev/null 2>&1
 end
 
-# Clear claims after each command.
-function __workspace_navigation_postexec --on-event fish_postexec
-    __workspace_navigation_clear
-end
-
-# File discovery
+# fzf
 if command -q rg
     set -gx FZF_DEFAULT_COMMAND "rg --files --hidden -g '!{.git,vendor,.vscode,.gitlab,*cache*}/*'"
 end
 
-# Ctrl-T uses a separate command with directory-prefix and ignore support.
+# ctrl-t starts in the directory typed so far
 function __dotfiles_fzf_files
     set -l root .
-    if set -q dir; and test -n "$dir"
-        # Keep directory newlines inside one record, including at the end of its name.
+    if test -n "$dir"
+        # the slash protects trailing newlines in the directory name
         set root (string unescape -- "$dir/" | string collect)
     end
 
@@ -283,14 +281,13 @@ function __dotfiles_fzf_files
 end
 
 set -gx FZF_CTRL_T_COMMAND 'fish -c __dotfiles_fzf_files'
-# Keep caller options opaque: a trailing --read0 could be a query or preview argument.
-# Export our generated value so reloads and child shells do not append it again.
+# --read0 might be part of a query. remember what we added across reloads
 if not set -q __dotfiles_fzf_ctrl_t_options; or test "$FZF_CTRL_T_OPTS" != "$__dotfiles_fzf_ctrl_t_options"
     set -gx FZF_CTRL_T_OPTS "$FZF_CTRL_T_OPTS --read0"
     set -gx __dotfiles_fzf_ctrl_t_options "$FZF_CTRL_T_OPTS"
 end
 
-# Editors and pagers
+# editor and pager
 set -gx EDITOR nvim
 set -gx TERMINAL ghostty
 set -gx PAGER "less -RF"
@@ -298,7 +295,7 @@ set -gx MANPAGER "$PAGER"
 set -gx MANWIDTH 999
 set -gx KEYTIMEOUT 1
 
-# Manual-page colors
+# man pages
 set -gx LESS_TERMCAP_mb (printf "\e[1;34m")
 set -gx LESS_TERMCAP_md (printf "\e[1;34m")
 set -gx LESS_TERMCAP_me (printf "\e[0m")
@@ -306,19 +303,17 @@ set -gx LESS_TERMCAP_se (printf "\e[0m")
 set -gx LESS_TERMCAP_ue (printf "\e[0m")
 set -gx LESS_TERMCAP_us (printf "\e[4;32m")
 
-# XDG directories
+# xdg
 test -n "$XDG_DATA_HOME"; or set -gx XDG_DATA_HOME $HOME/.local/share
 test -n "$XDG_CONFIG_HOME"; or set -gx XDG_CONFIG_HOME $HOME/.config
 test -n "$XDG_CACHE_HOME"; or set -gx XDG_CACHE_HOME $HOME/.cache
 test -n "$XDG_DOWNLOAD_DIR"; or set -gx XDG_DOWNLOAD_DIR $HOME/Downloads
 
-# Extra paths
+# extra paths
 contains ~/.local/bin $PATH
 or set PATH ~/.local/bin $PATH
 
-if test -d "$HOME/.dprint/bin"
-    fish_add_path --global --append --path "$HOME/.dprint/bin"
-end
+fish_add_path --path --append ~/.dprint/bin
 
 if status is-login
     contains /usr/bin $PATH
@@ -328,37 +323,38 @@ if status is-login
     or set PATH /usr/local/bin $PATH
 end
 
-# Local overrides and integrations
+# local overrides
 test -r $HOME/.custom.fish; and source $HOME/.custom.fish
 
 test -f "$XDG_CONFIG_HOME/fish/scripts/fish-autosuggestions.fish"; and source "$XDG_CONFIG_HOME/fish/scripts/fish-autosuggestions.fish"
 
-if status is-interactive; and command -q fzf
+status is-interactive; or return 0
+
+# fzf bindings
+if command -q fzf
     command fzf --fish 2>/dev/null | source
 
     function fzf
         __workspace_navigation_set
         command fzf $argv
         set -l fzf_status $status
-        __workspace_navigation_clear
+        __workspace_navigation_postexec
         return $fzf_status
     end
 end
 
-status is-interactive; and command -q atuin; and atuin init fish --disable-up-arrow | source
-status is-interactive; and command -q zoxide; and zoxide init fish | source
+command -q atuin; and atuin init fish --disable-up-arrow | source
+command -q zoxide; and zoxide init fish | source
 
-# Apply after integrations so insert-mode completion keys stay consistent.
-if status is-interactive
-    for key in tab ctrl-i
-        bind -M insert $key '
-            if commandline --search-field >/dev/null
-                commandline -f complete
-            else
-                commandline -f complete-and-search
-            end
-        '
-    end
-    bind -M insert ctrl-n down-or-search
-    bind -M insert ctrl-p up-or-search
+# bind last so plugins don't override tab
+for key in tab ctrl-i
+    bind -M insert $key '
+        if commandline --search-field >/dev/null
+            commandline -f complete
+        else
+            commandline -f complete-and-search
+        end
+    '
 end
+bind -M insert ctrl-n down-or-search
+bind -M insert ctrl-p up-or-search

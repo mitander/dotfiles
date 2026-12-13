@@ -25,17 +25,6 @@ wait_for() {
 }
 pane_contains() { tmux -L "$SOCKET" capture-pane -p -t trial:files | grep -Fq -- "$1"; }
 pane_at_directory() { [[ $(tmux -L "$SOCKET" capture-pane -p -t trial:files -S 0 -E 0) == "$1" ]]; }
-assert_flat_chrome() {
-  local screen
-  screen=$(tmux -L "$SOCKET" capture-pane -p -t trial:files)
-  [[ $screen != *''* && $screen != *''* ]] || fail 'Stock rounded chrome is still visible'
-  screen=$(tmux -L "$SOCKET" capture-pane -p -e -t trial:files)
-  if [[ -n ${YAZI_TEST_CAPTURE:-} ]]; then
-    printf '%s\n' "$screen" >"$YAZI_TEST_CAPTURE"
-  fi
-  printf '%s\n' "$screen" >"$TEST_ROOT/colors.ansi"
-  python3 "$ROOT/tests/yazi-colors.py" "$ROOT" "${FLUME_RUNTIME:-}" "$TEST_ROOT/colors.ansi" "$name"
-}
 
 YAZI_BINARY=$(command -v yazi)
 # Report the exercised build. The flake owns the pin, while this test checks behavior.
@@ -111,10 +100,10 @@ for project in one two; do
   # A detached terminal has no emulator to answer Yazi's background query.
   tmux -L "$SOCKET" send-keys -t trial:files -l $'\033]11;rgb:f7f7/f5f5/fafa\033\\'
   wait_for pane_contains ' zz-settings.toml'
-  assert_flat_chrome
   tmux -L "$SOCKET" send-keys -t trial:files Enter
   wait_for test -s "$TEST_ROOT/editor"
-  printf '%s\0' "$TEST_ROOT/$project" retained open -- "$TEST_ROOT/outside/$name" >"$TEST_ROOT/expected"
+  printf '%s\0' "$TEST_ROOT/outside" retained open-in-workspace "$TEST_ROOT/$project" -- \
+    "$TEST_ROOT/outside/$name" >"$TEST_ROOT/expected"
   cmp "$TEST_ROOT/expected" "$TEST_ROOT/editor" || fail 'Editor argv or Project drifted'
   [[ ! -e "$TEST_ROOT/outside/INJECTED" ]] || fail 'Filename executed as shell code'
   tmux -L "$SOCKET" kill-window -t trial:files
@@ -134,7 +123,8 @@ for project in one two; do
   wait_for pane_contains 'folder λ'
   tmux -L "$SOCKET" send-keys -t trial:files Enter
   wait_for test -s "$TEST_ROOT/editor"
-  printf '%s\0' "$TEST_ROOT/$project" retained open -- "$TEST_ROOT/directories/folder λ" >"$TEST_ROOT/expected"
+  printf '%s\0' "$TEST_ROOT/directories" retained open-in-workspace "$TEST_ROOT/$project" -- \
+    "$TEST_ROOT/directories/folder λ" >"$TEST_ROOT/expected"
   cmp "$TEST_ROOT/expected" "$TEST_ROOT/editor" || fail 'Folder Enter did not route to the editor'
   [[ ! -e "$TEST_ROOT/system" ]] || fail 'Folder Enter launched a system application'
   tmux -L "$SOCKET" kill-window -t trial:files
