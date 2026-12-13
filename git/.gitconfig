@@ -21,10 +21,6 @@
 
 # Colors and diffs
 [color]
-	branch = auto
-	diff = auto
-	interactive = auto
-	status = auto
 	ui = auto
 
 [color "status"]

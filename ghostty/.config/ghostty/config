@@ -1,18 +1,15 @@
 # Window
 title = " "
-macos-window-shadow = true
 macos-titlebar-proxy-icon = hidden
 window-save-state = never
 window-padding-x = 6
 window-padding-y = 0,4
 window-padding-balance = equal
-window-padding-color = background
 
-# Updates come from flake.lock. The app's own updater cannot replace a Nix store bundle.
+# Nix handles updates. Ghostty can't replace its store bundle.
 auto-update = off
 
 # Shell and input
-shell-integration = detect
 confirm-close-surface = false
 macos-option-as-alt = left
 right-click-action = ignore
@@ -37,10 +34,6 @@ config-file = ?file-icons
 config-file = ?linux
 alpha-blending = linear-corrected
 theme = flume
-window-theme = auto
-
-# Cursor
-cursor-style = block
 cursor-opacity = 0.96
 
 # Notifications
@@ -48,12 +41,10 @@ notify-on-command-finish = unfocused
 notify-on-command-finish-action = no-bell,notify
 notify-on-command-finish-after = 30s
 
-# Tmux keybindings
-# The tmux prefix is Ctrl-A (\x01). Pass Ctrl+Enter through unchanged.
+# tmux prefix: Ctrl-A (\x01)
 keybind = ctrl+enter=unbind
 keybind = cmd+/=text:\x01\x06
 
-# Select tmux windows 1 through 9.
 keybind = cmd+physical:one=text:\x01\x31
 keybind = cmd+physical:two=text:\x01\x32
 keybind = cmd+physical:three=text:\x01\x33
@@ -64,6 +55,5 @@ keybind = cmd+physical:seven=text:\x01\x37
 keybind = cmd+physical:eight=text:\x01\x38
 keybind = cmd+physical:nine=text:\x01\x39
 
-# Vim keybindings
-# Select the entire buffer with ggVG.
+# Vim: select the whole buffer
 keybind = cmd+a=text:\x1bggVG
