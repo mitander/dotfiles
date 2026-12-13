@@ -119,6 +119,13 @@ ok, err = xpcall(function()
     vim.api.nvim_del_user_command("Messages")
     assert(opened, "cold :mes skipped the Messages alias")
 
+    -- Only the word replacement shortcut defaults to every match on the line.
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "word word", "word word" })
+    vim.api.nvim_feedkeys(vim.keycode(" rwNew<CR>"), "xt", false)
+    assert(vim.api.nvim_get_current_line() == "wordNew wordNew", "lost the global replacement")
+    vim.cmd("2s/word/other/")
+    assert(vim.api.nvim_get_current_line() == "other word", "plain :s replaced more than one match")
+
     -- An oversized split must not crowd out local words or contribute its own matches.
     vim.cmd.vnew()
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { "otherWord", string.rep("x", 110000) })

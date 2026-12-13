@@ -1,22 +1,20 @@
--- Options
-vim.opt.swapfile = false
+-- Editing
 vim.opt.undofile = true
-vim.opt.undodir = os.getenv("HOME") .. "/.vim/tmp/undodir"
-
-vim.opt.mouse = "a"
-vim.opt.tabstop = 4
-vim.opt.softtabstop = 4
-vim.opt.shiftwidth = 4
+vim.opt.undodir = "~/.vim/tmp/undodir"
 vim.opt.expandtab = true
-vim.opt.smartindent = true
-vim.opt.formatoptions = "rqnlj"
+vim.opt.tabstop = 4
+vim.opt.shiftwidth = 4
+vim.opt.softtabstop = -1
 vim.opt.virtualedit = "block"
+
+-- Search
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+
+-- Navigation
 vim.opt.jumpoptions = "stack,clean,view"
 vim.opt.switchbuf:append("usetab")
-
-vim.opt.smartcase = true
-vim.opt.ignorecase = true
-vim.opt.gdefault = true
+vim.opt.timeoutlen = 500
 
 -- Windows
 vim.opt.splitbelow = true
@@ -46,9 +44,6 @@ vim.opt.fillchars = {
     verthoriz = "╋",
 }
 
-vim.opt.synmaxcol = 300
-vim.opt.updatetime = 200
-vim.opt.timeoutlen = 300
 require("mitander.buffer_limits").setup_treesitter()
 require("mitander.completion").setup()
 
@@ -168,7 +163,7 @@ vim.keymap.set("n", "<leader>.", function()
 end, { desc = "Toggle colorcolumn" })
 
 -- Prefill the replacement with the word under the cursor.
-vim.keymap.set("n", "<leader>rw", [[*N:s//<c-r>=expand("<cword>")<enter>]])
+vim.keymap.set("n", "<leader>rw", [[*N:s//<c-r>=expand("<cword>")<enter>/g<left><left>]])
 
 local group = vim.api.nvim_create_augroup("mitander", { clear = true })
 
@@ -271,15 +266,6 @@ vim.api.nvim_create_autocmd("VimEnter", {
 })
 
 -- Autocommands
-vim.api.nvim_create_autocmd("FileType", {
-    group = group,
-    pattern = { "zig", "go", "rust", "c", "cpp" },
-    callback = function()
-        vim.opt_local.tabstop = 4
-        vim.opt_local.shiftwidth = 4
-    end,
-})
-
 -- 'listchars' belongs to the window, but the indent width belongs to the buffer.
 local function indent_guides()
     local enabled = vim.bo.buftype == "" and vim.bo.filetype ~= "" and vim.bo.filetype ~= "oil"
