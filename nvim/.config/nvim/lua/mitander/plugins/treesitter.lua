@@ -11,6 +11,7 @@ local languages = {
     "python",
     "c",
     "cpp",
+    "c_sharp",
     "javascript",
     "typescript",
     "json",
