@@ -1,0 +1,8 @@
+[roles]
+actions = ["bronson"]
+agent = ["pi-mobile"]
+term = ["fish"]
+
+[tmux.bindings]
+pick-run = "prefix:Enter"
+run = "prefix:C-Enter"

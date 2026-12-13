@@ -34,4 +34,8 @@ Most edits don't need a Nix rebuild. Run `dotfiles reload` for Fish or tmux, res
 editor changes, or run `:FlumeSync` in Neovim for palette changes. Use `dotfiles apply` when Nix
 packages or managed links change.
 
+Set Myran tools and shortcuts in [config.toml](myran/.config/myran/config.toml). Home Manager links
+this file but doesn't install `myran` or `pi-mobile`. Both need to be on tmux's `PATH`. After
+changing shortcuts, run `dotfiles reload` inside tmux. Tool changes apply to new launches.
+
 Run `dotfiles check` for formatting and isolated tests, or `dotfiles` for the full command guide.

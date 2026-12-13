@@ -1,12 +1,17 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
-  dotfilesDirectory,
+  pinnedAtuin,
+  tools,
   ...
 }: let
-  toolingPkgs = inputs.ruff-nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
+  homeRoot =
+    if isDarwin
+    then "/Users"
+    else "/home";
+  dotfilesDirectory = "${config.home.homeDirectory}/dotfiles";
 
   # Keep one format per face so macOS does not register duplicate font identities.
   jetbrainsMono =
@@ -41,18 +46,20 @@
 
   # Nixpkgs builds Ghostty only for Linux. macOS uses the official app bundle.
   ghostty =
-    if pkgs.stdenv.hostPlatform.isDarwin
+    if isDarwin
     then pkgs.ghostty-bin
     else pkgs.ghostty;
 in {
   home = {
+    homeDirectory = "${homeRoot}/${config.home.username}";
+
     # Do not change during routine upgrades.
     stateVersion = "26.05";
 
     packages = with pkgs;
       [
         # Shell and navigation
-        inputs.atuin-nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.atuin
+        pinnedAtuin
         bat
         direnv
         fd
@@ -96,15 +103,15 @@ in {
 
         # Formatters and diagnostics
         alejandra
-        toolingPkgs.dprint
-        toolingPkgs.prettier
-        toolingPkgs.prettierd
-        toolingPkgs.pyright
-        toolingPkgs.ruff
-        toolingPkgs.shellcheck
-        toolingPkgs.shfmt
-        toolingPkgs.taplo
-        toolingPkgs.typescript
+        tools.dprint
+        tools.prettier
+        tools.prettierd
+        tools.pyright
+        tools.ruff
+        tools.shellcheck
+        tools.shfmt
+        tools.taplo
+        tools.typescript
         stylua
 
         # Fonts
@@ -116,14 +123,14 @@ in {
         ghostty
       ]
       # Parser builds need a C compiler. macOS uses the Xcode command line tools.
-      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [socat stdenv.cc];
+      ++ lib.optionals isLinux [socat stdenv.cc];
   };
 
   # Platform integration
-  fonts.fontconfig.enable = pkgs.stdenv.hostPlatform.isLinux;
+  fonts.fontconfig.enable = isLinux;
 
   # Desktop entries and GPU drivers for Nix-built GUI apps such as Ghostty on non-NixOS Linux.
-  targets.genericLinux.enable = pkgs.stdenv.hostPlatform.isLinux;
+  targets.genericLinux.enable = isLinux;
 
   programs.home-manager.enable = true;
 
@@ -152,6 +159,7 @@ in {
       "lazygit/icons.yml".source = live "home/file-icons/lazygit.yml";
       "lazygit/flume.yml".source = live "themes/flume/extras/current/lazygit.yml";
       "lsd/config.yaml".source = live "lsd/.config/lsd/config.yaml";
+      "myran/config.toml".source = live "myran/.config/myran/config.toml";
       "nvim".source = live "nvim/.config/nvim";
       "yazi/yazi.toml".source = live "yazi/.config/yazi/yazi.toml";
       "yazi/keymap.toml".source = live "yazi/.config/yazi/keymap.toml";
@@ -159,7 +167,7 @@ in {
       "yazi/theme.toml".source = live "yazi/.config/yazi/theme.toml";
       "stylua/.stylua.toml".source = live "stylua/.config/stylua/.stylua.toml";
     }
-    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+    // lib.optionalAttrs isLinux {
       "ghostty/linux".source = live "ghostty/.config/ghostty/linux";
 
       # The desktop launcher starts Ghostty through D-Bus, which needs this unit.
