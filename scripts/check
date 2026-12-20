@@ -19,6 +19,7 @@ case "${1:-}" in
   pyright --project pyrightconfig.json --pythonplatform Linux
 
   # Exercise installation, command routing and editor behavior in isolated fixtures.
+  python3 tests/disk-cleanup.py
   python3 tests/install-myran.py
   python3 tests/loc-tree.py
   for test in dotfiles-command format-command fish-config fish-nvim myran-open-files myran-yazi; do

@@ -134,6 +134,30 @@ in {
 
   programs.home-manager.enable = true;
 
+  launchd.agents = lib.optionalAttrs isDarwin (lib.mapAttrs' (command: schedule:
+    lib.nameValuePair "disk-cleanup-${command}" {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "${pkgs.python3}/bin/python3"
+          "${dotfilesDirectory}/scripts/disk-cleanup.py"
+          command
+          "--scheduled"
+        ];
+        StartCalendarInterval = [schedule];
+      };
+    }) {
+    status = {
+      Hour = 9;
+      Minute = 0;
+    };
+    report = {
+      Weekday = 0;
+      Hour = 10;
+      Minute = 0;
+    };
+  });
+
   # Checkout validation
   home.activation.checkDotfilesCheckout = lib.hm.dag.entryBefore ["checkLinkTargets"] ''
     dotfiles_expected_checkout=${lib.escapeShellArg dotfilesDirectory}
@@ -183,6 +207,7 @@ in {
   # Command and tmux links
   home.file = {
     ".gitconfig".source = live "git/.gitconfig";
+    ".local/bin/disk-cleanup".source = live "scripts/disk-cleanup.py";
     ".local/bin/dotfiles".source = live "scripts/dotfiles";
     ".local/bin/lazygit-diff".source = live "scripts/lazygit-diff";
     ".local/bin/myran-yazi".source = live "scripts/myran-yazi";
