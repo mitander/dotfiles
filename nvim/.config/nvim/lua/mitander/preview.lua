@@ -1,5 +1,23 @@
 local M = {}
 
+local function setup_markdown()
+    local template = require("livepreview.template")
+    local md2html = template.md2html
+    local path = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h") .. "/preview.js"
+    -- Keep the deferred script order and upstream assets without serving the config directory.
+    local renderer = "data:text/javascript;base64,"
+        .. vim.base64.encode(table.concat(vim.fn.readfile(path), "\n"))
+    template.md2html = function(markdown)
+        local page, count = md2html(markdown):gsub(
+            "src='/live%-preview%.nvim/static/markdown/main%.js'",
+            "src='" .. renderer .. "'",
+            1
+        )
+        assert(count == 1, "live-preview.nvim Markdown entry point changed")
+        return page
+    end
+end
+
 -- Compatibility adapter for the pinned live-preview.nvim server API. Keep the
 -- actual bind and URL in agreement: choosing a port with a temporary socket races.
 function M.setup(opts)
@@ -7,6 +25,7 @@ function M.setup(opts)
     if preview._mitander_lifecycle then
         return
     end
+    setup_markdown()
     preview._mitander_lifecycle = true
 
     opts = opts or {}

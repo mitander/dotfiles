@@ -44,6 +44,7 @@ if not plugin then
     function utils.processes_listening_on_port()
         error("automatic ports must not run a shell port query")
     end
+    package.loaded["livepreview.template"] = {}
     package.loaded["livepreview"] = preview
     package.loaded["livepreview.server"] = server
     package.loaded["livepreview.config"] = { config = config }
@@ -128,6 +129,15 @@ local function check()
     local occupied_port = config.port
     require("mitander.preview").setup({ idle_ms = 200, poll_ms = 10 })
     require("mitander.preview").setup() -- must not stack wrappers
+    local page =
+        require("livepreview.template").toHTML("> [!WARNING]\n> **Unstable** API", "markdown")
+    local render = vim.system(
+        { "node", root .. "/tests/nvim-preview.mjs", plugin },
+        { stdin = page }
+    )
+        :wait(10000)
+    assert(render.code == 0, render.stderr)
+    print("PASS: Markdown initial render and live updates")
     assert(preview.start(file, occupied_port))
     local first = preview.serverObj
     local first_port = config.port
