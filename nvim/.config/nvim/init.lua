@@ -338,7 +338,9 @@ vim.api.nvim_create_autocmd({ "VimEnter", "VimLeavePre" }, {
     group = group,
     callback = function(event)
         local pane = vim.env.TMUX_PANE
-        if not pane or vim.fn.executable("tmux") ~= 1 then
+        -- Headless runs have no keys to take, and one killed by a timeout never releases the claim.
+        local has_ui = #vim.api.nvim_list_uis() > 0
+        if not pane or not has_ui or vim.fn.executable("tmux") ~= 1 then
             return
         end
 

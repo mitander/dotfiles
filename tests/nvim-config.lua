@@ -110,6 +110,16 @@ ok, err = xpcall(function()
     dofile(root .. "/nvim/.config/nvim/init.lua")
     vim.o.undofile = false
 
+    -- A headless run never claims the pane's navigation keys.
+    local system, claims = vim.fn.system, 0
+    vim.env.TMUX_PANE = "%0"
+    vim.fn.system = function()
+        claims = claims + 1
+    end
+    vim.api.nvim_exec_autocmds("VimEnter", { group = "mitander" })
+    vim.fn.system, vim.env.TMUX_PANE = system, nil
+    assert(claims == 0, "headless Neovim claimed tmux navigation")
+
     -- Enter can arrive before Blink installs its command-line mapping.
     local opened = false
     vim.api.nvim_create_user_command("Messages", function()
