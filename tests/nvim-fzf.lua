@@ -32,6 +32,15 @@ local ok, failure = xpcall(function()
     local result = vim.system({ "/bin/sh", "-c", "printf '%s\\0' " .. flags }):wait()
     assert(result.code == 0 and result.stdout == "--glob\0a'b\\c\0", vim.inspect(result))
 
+    -- File pickers pin the filename and start without a preview. Search keeps its preview.
+    for _, name in ipairs({ "files", "git.files" }) do
+        local opts = config.normalize_opts({}, name)
+        assert(opts.winopts.preview.hidden, name .. " preview must start hidden")
+        assert(opts.fzf_opts["--freeze-left"] == 1, name .. " must pin the filename")
+        assert(opts.fzf_opts["--delimiter"] == "[\t]", name .. " must split at the filename")
+    end
+    assert(not config.normalize_opts({}, "grep").winopts.preview.hidden)
+
     -- Decode real picker entries but stop before launching Finder.
     if vim.fn.has("macunix") == 1 then
         local files = config.normalize_opts({}, "files")

@@ -64,7 +64,16 @@ local function file_picker(cmd)
         cmd = cmd,
         -- The Nix worker can return an empty picker.
         multiprocess = false,
-        winopts = { height = 0.72, width = 0.82, row = 0.50, col = 0.50, title = " Files " },
+        -- Pin the filename. `path.filename_first` puts a tab before the parent.
+        fzf_opts = { ["--delimiter"] = "[\t]", ["--freeze-left"] = 1 },
+        winopts = {
+            height = 0.72,
+            width = 0.82,
+            row = 0.50,
+            col = 0.50,
+            title = " Files ",
+            preview = { hidden = true },
+        },
     }
 end
 
